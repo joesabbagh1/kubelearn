@@ -50,6 +50,7 @@ const GEOMETRY: Record<Level, { origin: Point; k: number }> = {
   admission: { origin: [500, 320], k: 0.78 },
   falco: { origin: [500, 320], k: 0.78 },
   gpu: { origin: [500, 320], k: 0.78 },
+  argocd: { origin: [500, 320], k: 0.78 },
 }
 
 export const toScreen = (level: Level, [x, y]: Point): Point => {
@@ -127,6 +128,11 @@ const CLUSTER: Def[] = [
     id: "rabbitmq", level: "cluster", g: [84, -8], foot: [18, 18], name: "RabbitMQ", sub: "queue jobs · :5671",
     about: "A message broker outside the cluster. Producers publish jobs to the queue jobs; workers take them off one at a time.",
     label: below(42), box: [-80, -60, 80, 80], art: memo(rack(S * 0.85, "MQ")),
+  },
+  {
+    id: "git", level: "cluster", g: [84, -8], foot: [18, 18], name: "GitHub", sub: "kubelearn/demo-config",
+    about: "The Git repository that holds the manifests. It is the source of truth Argo CD syncs the cluster to, and it lives outside the cluster.",
+    label: below(42), box: [-90, -60, 90, 80], art: memo(rack(S * 0.85, "GIT")),
   },
   {
     id: "oidc", level: "cluster", g: [78, -70], foot: [18, 18], name: "OIDC issuer", sub: "kubelearn-oidc.s3…amazonaws.com",
@@ -505,6 +511,35 @@ const GPU: Def[] = [
   },
 ]
 
+/** node-1 with Argo CD on it: the three Pods that do the work, the repository they read, and the API server they both serve and deploy to. */
+const ARGOCD: Def[] = [
+  {
+    id: "ac.api", level: "argocd", g: [-96, -44], foot: [14, 14], name: "API server", sub: "10.0.0.10:6443",
+    about: "The cluster's API server. It holds the Application objects Argo CD watches, and it is also the cluster Argo CD deploys to.",
+    label: below(36), box: [-70, -60, 70, 60], art: memo(apiServer(S * 0.6)),
+  },
+  {
+    id: "ac.ctrl", level: "argocd", g: [-44, -44], foot: [23, 16], name: "application-controller", sub: "reconciles each Application",
+    about: "Argo CD's controller. For every Application it fetches the target state, reads the live state, compares the two and, when the policy says so, syncs.",
+    label: below(36), box: [-100, -50, 100, 60], art: memo(chip(S, 10, 7, 4, "controller", "hot")),
+  },
+  {
+    id: "ac.repo", level: "argocd", g: [4, -44], foot: [23, 16], name: "repo-server", sub: "fetches Git · renders manifests",
+    about: "The repository server. It keeps a local copy of the Git repository and turns what the Application points at into plain Kubernetes manifests.",
+    label: below(36), box: [-90, -50, 90, 60], art: memo(chip(S, 10, 7, 4, "repo-server")),
+  },
+  {
+    id: "ac.git", level: "argocd", g: [56, -44], foot: [18, 18], name: "GitHub", sub: "kubelearn/demo-config",
+    about: "The Git repository. The repo server fetches from it, and it calls Argo CD's API server whenever main gets a new commit.",
+    label: below(42), box: [-90, -60, 90, 80], art: memo(rack(S * 0.85, "GIT")),
+  },
+  {
+    id: "ac.server", level: "argocd", g: [-24, 4], foot: [23, 16], name: "argocd-server", sub: "UI · CLI · webhooks",
+    about: "The API server of Argo CD itself: what the web UI and the argocd command talk to, and what receives Git's webhooks. It never syncs anything; the controller does.",
+    label: below(36), box: [-90, -50, 90, 60], art: memo(chip(S, 10, 7, 4, "server")),
+  },
+]
+
 const place = (d: Def): Actor => ({ ...d, pos: toScreen(d.level, d.g) })
 
 export const ACTORS: Actor[] = [
@@ -517,12 +552,14 @@ export const ACTORS: Actor[] = [
   ...ADMISSION,
   ...FALCO,
   ...GPU,
+  ...ARGOCD,
 ].map(place)
 
 const BADGE: Record<ResourceKind, string> = {
   deployment: "DEP", replicaset: "RS", service: "SVC", hpa: "HPA", statefulset: "STS",
   job: "JOB", cronjob: "CJ", configmap: "CM", secret: "SEC", ingress: "ING",
   pvc: "PVC", pv: "PV", daemonset: "DS", policy: "POL", policyreport: "REP", networkpolicy: "NP", csr: "CSR", pdb: "PDB", scaledobject: "SO", resourcequota: "RQ", limitrange: "LR", pod: "POD",
+  application: "APP",
 }
 
 const resource = (id: string, kind: ResourceKind, name: string, sub: string, about: string, g: Point, label?: Actor["label"]): Actor =>
@@ -536,6 +573,7 @@ const resource = (id: string, kind: ResourceKind, name: string, sub: string, abo
 const RESOURCES: Actor[] = [
   // workloads: a row behind the control plane, on the left
   resource("web-hpa", "hpa", "HPA web", "target 60% CPU", "The Horizontal Pod Autoscaler: reads Pod metrics, does one divide, and patches the Deployment's replica count.", [-66, 24]),
+  resource("web-app", "application", "Application web", "Synced · Healthy", "An Argo CD Application: which Git repository and path to read, which cluster and namespace to deploy into, and how to sync. The controller compares the two and writes what it found into the status.", [-66, 24]),
   resource("web-deploy", "deployment", "Deployment web", "replicas 3", "The record you applied: desired state in etcd. It owns ReplicaSets, never Pods directly.", [-66, -12]),
   resource("web-rs", "replicaset", "ReplicaSet …d8b4", "3 Pods", "Created by the Deployment for one Pod-template hash. It counts matching Pods and creates or deletes them until the count is right.", [-66, -54]),
   resource("web-pdb", "pdb", "PDB web-pdb", "minAvailable 2", "A PodDisruptionBudget: how many of web's Pods must stay healthy while someone evicts them on purpose. The API server checks it before every eviction.", [-98, -54]),
@@ -546,6 +584,7 @@ const RESOURCES: Actor[] = [
   resource("team-rs", "replicaset", "ReplicaSet app-6d9f…", "team-a", "Creates the Deployment's Pods. When admission refuses one, the error lands here, as a FailedCreate event.", [-66, -54]),
   resource("team-rs2", "replicaset", "ReplicaSet app-58c7…", "team-a", "The ReplicaSet for the fixed Pod template.", [-98, -12]),
   resource("web-rs2", "replicaset", "ReplicaSet …c9f6", "1 Pod", "The ReplicaSet for the new template hash. During a rollout it scales up while the old one scales down.", [-98, -12]),
+  resource("web-rs3", "replicaset", "ReplicaSet …e7a1", "1 Pod", "A third template, and a third ReplicaSet. Its Pods never become Ready, so the rollout stops here and the previous ReplicaSet keeps its three.", [-78, -96]),
   // traffic: in front of the nodes
   resource("web-svc", "service", "Service web", "10.96.120.15:80", "A stable virtual IP and DNS name. Its EndpointSlices list the Pod IPs that currently answer.", [44, 56]),
   resource("shop-ing", "ingress", "Ingress shop", "shop.example.com", "Layer-7 routing rules: hosts and paths to Services, served by an ingress controller behind a load balancer.", [44, 84]),
@@ -613,6 +652,7 @@ export const CABLES: Record<Level, Cable[]> = {
     cable("node2", "node3", [36, -26], [36, -62]),
     cable("cloud", "node3", [84, -62], [36, -62]),
     cable("sts", "oidc", [96, -28], [96, -70], [78, -70]),
+    cable("git", "node1", [84, -8], [54, -8], [54, 10], [36, 10]),
     cable("lb", "node1", [80, -8], [54, -8], [54, 10], [36, 10]),
     cable("lb", "node2", [80, -8], [54, -8], [54, -26], [36, -26]),
     cable("visitor", "lb", [80, 31], [80, -8]),
@@ -687,6 +727,14 @@ export const CABLES: Record<Level, Cable[]> = {
     cable("f.sidekick", "f.slack", [92, -28], [132, -28]),
     cable("f.sidekick", "f.talon", [92, -28], [92, 14]),
   ],
+  // one line from Git to the cluster, and the webhook's detour through argocd-server
+  argocd: [
+    cable("ac.git", "ac.repo", [56, -44], [4, -44]),
+    cable("ac.repo", "ac.ctrl", [4, -44], [-44, -44]),
+    cable("ac.ctrl", "ac.api", [-44, -44], [-96, -44]),
+    cable("ac.git", "ac.server", [56, -44], [56, 4], [-24, 4]),
+    cable("ac.server", "ac.api", [-24, 4], [-96, 4], [-96, -44]),
+  ],
 }
 
 /** Where a bus splits: drawn as a small ring. */
@@ -700,6 +748,7 @@ export const JOINTS: Record<Level, Point[]> = {
   admission: [],
   falco: [],
   gpu: [],
+  argocd: [],
 }
 
 /** The plate each level stands on, in ground units, and what is written on it (one line per \\n). */
@@ -713,6 +762,7 @@ export const FLOORS: Record<Level, { x0: number; x1: number; y0: number; y1: num
   admission: { x0: -84, x1: 106, y0: -55, y1: 44, text: "cluster", at: [84, 40.6] },
   falco: { x0: -110, x1: 66, y0: -52, y1: 66, text: "node-2 · 10.0.1.12", at: [18, 62.6] },
   gpu: { x0: -70, x1: 76, y0: -58, y1: 68, text: "node-2 · 10.0.1.12", at: [36, 64.6] },
+  argocd: { x0: -74, x1: 38, y0: -70, y1: 34, text: "node-1 · 10.0.1.11", at: [4, 30.4] },
 }
 
 export type Floor = (typeof FLOORS)[Level]
@@ -799,6 +849,13 @@ export const GROUPS: Group[] = [
     members: ["f.libs", "f.meta", "f.rules", "f.out"],
     hub: "f.libs",
     floor: { x0: -14, x1: 58, y0: -44, y1: 22, text: "Pod falco-x9k2v", at: [22, 19.6] },
+  },
+  {
+    id: "ac.ns", level: "argocd", name: "argocd namespace",
+    about: "Argo CD's own Pods, on node-1. They are ordinary Pods with a ServiceAccount: everything they do to this cluster is an API call, the same as kubectl's.",
+    members: ["ac.ctrl", "ac.repo", "ac.server"],
+    hub: "ac.server",
+    floor: { x0: -62, x1: 26, y0: -58, y1: 22, text: "namespace argocd", at: [-60, 19.6] },
   },
 ]
 
@@ -956,7 +1013,8 @@ export function screenRoute(level: Level, route: Point[], from?: Actor, to?: Act
 
 /** Card-to-card edges from an object to what it owns or makes, drawn while both endpoints are on screen. */
 export const RESOURCE_LINKS: [ActorId, ActorId][] = [
-  ["web-deploy", "web-rs"], ["web-deploy", "web-rs2"],
+  ["web-deploy", "web-rs"], ["web-deploy", "web-rs2"], ["web-deploy", "web-rs3"],
+  ["web-app", "web-deploy"],
   ["web-hpa", "web-deploy"],
   ["web-pdb", "web-rs"],
   ["worker-so", "worker-hpa"], ["worker-hpa", "worker-deploy"],
@@ -972,19 +1030,21 @@ export const NODES: NodeId[] = ["node1", "node2", "node3"]
 
 /** Which worker nodes each workload card's Pods currently sit on, derived from the Pod-slot layout.
  *  With two ReplicaSets on screen the v1 slots belong to the first one put on screen and v2/starting to the second.
+ *  With three, a rollout that stalled on a third template, the starting slot belongs to the last one and v2 to the second.
  *  StatefulSet and Job lessons keep the standing web Pods in v1, so their own Pods are the v2/starting slots. */
 export function workloadNodes(resources: Record<string, Resource>, pods: PodLayout): [ActorId, ActorId][] {
   const replicaSets = Object.entries(resources).filter(([, r]) => r.kind === "replicaset").map(([id]) => id)
-  const twoRs = replicaSets.length > 1
+  const several = replicaSets.length > 1
   const edges: [ActorId, ActorId][] = []
   for (const node of NODES) {
     const slots = pods[node] ?? []
     const v1 = slots.includes("v1") || slots.includes("terminating")
     const v2 = slots.includes("v2") || slots.includes("starting")
+    const starting = slots.includes("starting")
     const any = slots.some((s) => s !== "other")
     const ready = slots.includes("v1") || slots.includes("v2")
     for (const [id, r] of Object.entries(resources)) {
-      if (r.kind === "replicaset" && (twoRs ? (id === replicaSets[0] ? v1 : v2) : any)) edges.push([id, node])
+      if (r.kind === "replicaset" && (several ? (id === replicaSets[0] ? v1 : id === replicaSets[1] ? v2 : starting) : any)) edges.push([id, node])
       else if ((r.kind === "statefulset" || r.kind === "job") && v2) edges.push([id, node])
       else if (r.kind === "daemonset" && r.state !== "creating" && (!r.nodes || r.nodes.includes(node))) edges.push([id, node])
       else if (r.kind === "service" && ready) edges.push([id, node])
@@ -1003,6 +1063,7 @@ export const LEVEL_NAME: Record<Level, string> = {
   admission: "Inside the API server",
   falco: "node-2, with Falco",
   gpu: "node-2, with a GPU",
+  argocd: "node-1, with Argo CD",
 }
 
 /** The chain of levels above and including this one, for the breadcrumb. */
