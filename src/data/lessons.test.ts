@@ -20,7 +20,7 @@ test("every lesson is written", () => {
     "oom-killed", "mounting-volume", "gpu-device-plugin", "list-and-watch",
     "the-scheduler", "pending-pod", "reconcile-loops", "node-goes-dark", "node-joins", "draining-a-node", "upgrading-the-cluster", "etcd-backup-restore",
     "graceful-shutdown", "autoscaling", "keda-scale-to-zero", "model-server-startup", "configmaps-secrets",
-    "statefulset-storage", "jobs-cronjobs", "rbac-tokens", "pod-cloud-credentials", "kyverno-policies", "tenant-quotas", "falco-alerts",
+    "statefulset-storage", "jobs-cronjobs", "rbac-tokens", "pod-cloud-credentials", "vault-agent-injector", "kyverno-policies", "tenant-quotas", "falco-alerts",
   ])
   expect(playable).toHaveLength(LESSONS.length)
 })
@@ -142,6 +142,35 @@ describe("the node-joins lesson", () => {
     expect(floorFor("cluster", two)).toEqual(FLOORS.cluster)
     const [, y] = actorById("node3")!.g
     expect(floorFor("cluster", three).y0).toBeLessThan(y - 8)
+  })
+})
+
+describe("the Vault lesson", () => {
+  const lesson = lessonById("vault-agent-injector")!
+
+  test("dives into node-2 and comes back out of it", () => {
+    const changes = lesson.steps.flatMap((step, i) => {
+      const next = lesson.steps[i + 1]
+      return next && next.view !== step.view ? [{ i, into: next.view === "vault" }] : []
+    })
+    expect(changes.some((c) => c.into) && changes.some((c) => !c.into)).toBe(true)
+    for (const { i, into } of changes) {
+      expect((into ? transitionAfter : surfaceAfter)(lesson, i)?.to, `after step ${i + 1}`).toBe("node2")
+    }
+  })
+
+  test("the init container finishes before the app reads the file, and only the app starts the Pod's work", () => {
+    const { events } = timeline(lesson)
+    const at = (id: string) => events.findIndex((e) => e.id === id)
+    expect(at("vl18")).toBeLessThan(at("vl19"))
+    const agent = events.filter((e) => e.src === "vault-agent-init")
+    expect(agent.every((e) => e.at <= events[at("vl18")].at)).toBe(true)
+  })
+
+  test("every card is created by an event that lands on the API server", () => {
+    const { events } = timeline(lesson)
+    const born = events.flatMap((e) => createdBy(lesson, e).map((id) => [id, e.path?.[1]]))
+    expect(Object.fromEntries(born)).toEqual({ "app-secret": "api" })
   })
 })
 

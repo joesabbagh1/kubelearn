@@ -35,6 +35,7 @@ import { statefulsetStorage } from "./statefulset-storage"
 import { jobsCronjobs } from "./jobs-cronjobs"
 import { rbacTokens } from "./rbac-tokens"
 import { podCloudCredentials } from "./pod-cloud-credentials"
+import { vaultAgentInjector } from "./vault-agent-injector"
 import { kyvernoPolicies } from "./kyverno-policies"
 import { tenantQuotas } from "./tenant-quotas"
 import { falcoAlerts } from "./falco-alerts"
@@ -76,6 +77,7 @@ export const LESSONS: Lesson[] = [
   jobsCronjobs,
   rbacTokens,
   podCloudCredentials,
+  vaultAgentInjector,
   kyvernoPolicies,
   tenantQuotas,
   falcoAlerts,

@@ -280,7 +280,7 @@ export const podCloudCredentials: Lesson = {
       ["IDENTITY", "projected ServiceAccount token · aud sts.amazonaws.com"],
       ["TRUST", "IAM OIDC provider · role trust policy on sub"],
       ["CREDENTIALS", "STS AssumeRoleWithWebIdentity · 1 h"],
-      ["NEXT", "Kyverno policies"],
+      ["NEXT", "A Pod gets a secret from Vault"],
     ],
   },
 }
