@@ -299,7 +299,7 @@ export const rollingUpdate: Lesson = {
     facts: [
       ["READY PODS", "never fewer than 3"],
       ["MOST TIME", "readiness delay, 10 s per round"],
-      ["NEXT", "Pod to Pod, same node"],
+      ["NEXT", "Deploy from Git with Argo CD"],
     ],
   },
 }

@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest"
-import { createdBy, lanesOf, podsAt, timeline } from "../playback"
-import { actorById, expand, floorFor, FLOORS, GROUPS, groundRoute } from "../scene/world"
+import { createdBy, lanesOf, podsAt, resourcesAt, timeline } from "../playback"
+import { actorById, expand, floorFor, FLOORS, GROUPS, groundRoute, workloadNodes } from "../scene/world"
 import { surfaceAfter, transitionAfter } from "../scene/transition"
 import { LESSONS, lessonById } from "./lessons"
 
@@ -13,7 +13,7 @@ test("lesson ids are unique", () => {
 
 test("every lesson is written", () => {
   expect(LESSONS.map((l) => l.id)).toEqual([
-    "deploy-an-app", "request-finds-pod", "rolling-update",
+    "deploy-an-app", "request-finds-pod", "rolling-update", "argocd-gitops",
     "pod-to-pod-same-node", "pod-to-pod-across-nodes", "pod-calls-service",
     "dns-in-cluster", "ingress-gateway", "network-policy", "cilium-ebpf", "service-mesh-istio",
     "starting-a-container", "image-pull", "probes-restarts",
@@ -171,5 +171,34 @@ describe("the Vault lesson", () => {
     const { events } = timeline(lesson)
     const born = events.flatMap((e) => createdBy(lesson, e).map((id) => [id, e.path?.[1]]))
     expect(Object.fromEntries(born)).toEqual({ "app-secret": "api" })
+  })
+})
+
+describe("the Argo CD lesson", () => {
+  const lesson = lessonById("argocd-gitops")!
+
+  test("dives into node-1 and comes back out of it", () => {
+    const changes = lesson.steps.flatMap((step, i) => {
+      const next = lesson.steps[i + 1]
+      return next && next.view !== step.view ? [{ i, into: next.view === "argocd" }] : []
+    })
+    expect(changes.some((c) => c.into) && changes.some((c) => !c.into)).toBe(true)
+    for (const { i, into } of changes) {
+      expect((into ? transitionAfter : surfaceAfter)(lesson, i)?.to, `after step ${i + 1}`).toBe("node1")
+    }
+  })
+
+  test("every card is created by an event that lands on it or on an API server", () => {
+    const { events } = timeline(lesson)
+    const born = events.flatMap((e) => createdBy(lesson, e).map((id) => [id, e.path?.[1]]))
+    expect(Object.fromEntries(born)).toEqual({ "web-app": "api", "app-cm": "ac.api", "web-svc": "ac.api", "web-deploy": "ac.api", "web-rs": "web-rs", "web-rs2": "web-rs2", "web-rs3": "web-rs3" })
+  })
+
+  test("the ReplicaSet whose rollout stalled points only at the node with the starting Pod", () => {
+    const { events } = timeline(lesson)
+    const stuck = events.find((e) => e.id === "ag44")!
+    const edges = workloadNodes(resourcesAt(lesson, stuck.step, stuck.index + 1), podsAt(lesson, stuck.step, stuck.index + 1))
+    expect(edges.filter(([a]) => a === "web-rs3")).toEqual([["web-rs3", "node1"]])
+    expect(edges.filter(([a]) => a === "web-rs2")).toEqual([["web-rs2", "node1"], ["web-rs2", "node2"]])
   })
 })

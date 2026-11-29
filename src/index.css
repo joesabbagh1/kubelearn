@@ -205,6 +205,8 @@ kbd, .kbd { font-size: 11px; font-weight: 500; padding: 0 5px; border: 1px solid
 .res.kind-limitrange { --rk: var(--l-state); }
 .res.kind-hpa { --rk: #f0abfc; }
 :root[data-theme="light"] .res.kind-hpa { --rk: #a21caf; }
+.res.kind-application { --rk: #fb923c; }
+:root[data-theme="light"] .res.kind-application { --rk: #c2410c; }
 .res .f-t { fill: color-mix(in srgb, var(--rk) 20%, var(--iso-top)); }
 .res .f-l { fill: color-mix(in srgb, var(--rk) 14%, var(--iso-left)); }
 .res .f-r { fill: color-mix(in srgb, var(--rk) 14%, var(--iso-right)); }
