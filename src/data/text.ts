@@ -13,6 +13,8 @@ const PROPER: Record<string, string> = {
   CLIENTHELLO: "ClientHello",
   CLUSTERIP: "ClusterIP",
   CERTIFICATESIGNINGREQUEST: "CertificateSigningRequest",
+  CLUSTERROLE: "ClusterRole",
+  CLUSTERROLEBINDING: "ClusterRoleBinding",
   CONFIGMAP: "ConfigMap",
   CONTAINERALLOCATEREQUEST: "ContainerAllocateRequest",
   CONTAINERALLOCATERESPONSE: "ContainerAllocateResponse",
@@ -77,7 +79,9 @@ const PROPER: Record<string, string> = {
   STATEFULSET: "StatefulSet",
   TOKENREQUEST: "TokenRequest",
   TALON: "Talon",
+  TOKENREVIEW: "TokenReview",
   UPDATEREQUEST: "UpdateRequest",
+  VAULT: "Vault",
   VALIDATINGPOLICY: "ValidatingPolicy",
   VIRTUALSERVICE: "VirtualService",
   VLLM: "vLLM",
@@ -86,7 +90,7 @@ const PROPER: Record<string, string> = {
 }
 
 /** Words that are names written in lower case, so they never get a capital, even first. */
-const lowerName = (word: string) => /\d|[()_.]|:\S|^(etcd|istiod|ztunnel|mTLS|xDS|kubelet|kubeadm|kubectl|etcdctl|etcdutl|kube-|flannel|eth|veth|cni|cali|runc|iptables|ndots|overlayfs|cgroups|clone|pivot|\/)/.test(word)
+const lowerName = (word: string) => /\d|[()_.]|:\S|^(etcd|istiod|ztunnel|mTLS|xDS|kubelet|kubeadm|kubectl|etcdctl|etcdutl|kube-|flannel|eth|veth|cni|cali|runc|iptables|ndots|overlayfs|cgroups|clone|pivot|vault-|\/)/.test(word)
 
 /**
  * The lessons write step and event titles in capitals. This turns them into sentence case

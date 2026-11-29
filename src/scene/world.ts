@@ -50,6 +50,7 @@ const GEOMETRY: Record<Level, { origin: Point; k: number }> = {
   admission: { origin: [500, 320], k: 0.78 },
   falco: { origin: [500, 320], k: 0.78 },
   gpu: { origin: [500, 320], k: 0.78 },
+  vault: { origin: [500, 320], k: 0.78 },
 }
 
 export const toScreen = (level: Level, [x, y]: Point): Point => {
@@ -127,6 +128,11 @@ const CLUSTER: Def[] = [
     id: "rabbitmq", level: "cluster", g: [84, -8], foot: [18, 18], name: "RabbitMQ", sub: "queue jobs · :5671",
     about: "A message broker outside the cluster. Producers publish jobs to the queue jobs; workers take them off one at a time.",
     label: below(42), box: [-80, -60, 80, 80], art: memo(rack(S * 0.85, "MQ")),
+  },
+  {
+    id: "vault", level: "cluster", g: [84, -8], foot: [18, 18], name: "Vault", sub: "vault.kubelearn.internal:8200",
+    about: "A secrets server outside the cluster. It gives out secrets only to a token it issued itself, and only for paths that token's policies allow.",
+    label: below(42), box: [-90, -60, 90, 80], art: memo(rack(S * 0.85, "VLT")),
   },
   {
     id: "oidc", level: "cluster", g: [78, -70], foot: [18, 18], name: "OIDC issuer", sub: "kubelearn-oidc.s3…amazonaws.com",
@@ -505,6 +511,46 @@ const GPU: Def[] = [
   },
 ]
 
+/** A Pod with Vault's agent injected: the init container and the sidecar around the app, the token they log in with,
+ *  the file they render into, and the two servers they talk to. */
+const VAULT: Def[] = [
+  {
+    id: "v.api", level: "vault", g: [-110, -44], foot: [14, 14], name: "API server", sub: "10.0.0.10:6443 · TokenReview",
+    about: "The cluster's API server. Vault asks it whether the token the agent presented is genuine, the same way it would answer kubectl auth can-i.",
+    label: below(36), box: [-90, -60, 90, 60], art: memo(apiServer(S * 0.6)),
+  },
+  {
+    id: "v.token", level: "vault", g: [-48, -44], foot: [19, 13], name: "serviceaccount/token", sub: "the JWT every Pod gets",
+    about: "The token the kubelet mounted for the Pod's ServiceAccount, web. It is the same token the app would use to call the API server. Here it is the proof of who the Pod is.",
+    label: below(30), box: [-100, -40, 100, 55], art: memo(chip(S, 8, 6, 2.2, "token")),
+  },
+  {
+    id: "v.init", level: "vault", g: [0, -44], foot: [23, 16], name: "vault-agent-init", sub: "init container · exits when done",
+    about: "The injector's init container. It logs in, fetches the secret, writes the file and exits. The app container does not start until it has.",
+    label: below(36), box: [-90, -50, 90, 60], art: memo(chip(S, 10, 7, 4, "init", "hot")),
+  },
+  {
+    id: "v.vault", level: "vault", g: [52, -44], foot: [18, 18], name: "Vault", sub: "vault.kubelearn.internal:8200",
+    about: "The secrets server. It checks the token the agent presents against the cluster, then hands out a token of its own, good for one hour and for one path.",
+    label: below(42), box: [-90, -60, 90, 80], art: memo(rack(S * 0.85, "VLT")),
+  },
+  {
+    id: "v.web", level: "vault", g: [-72, -4], foot: [21, 16], name: "web", sub: "your app · reads a file",
+    about: "Your container. It reads /vault/secrets/db-config like any file. It holds no Vault token, and nothing in its code knows that Vault exists.",
+    label: [0, -52, "middle"], box: [-70, -70, 70, 40], art: memo(chip(S, 9, 7, 5, "web", "hot")),
+  },
+  {
+    id: "v.file", level: "vault", g: [-24, -4], foot: [19, 13], name: "db-config", sub: "/vault/secrets · in memory",
+    about: "The rendered secret, in a volume that lives only in this Pod's memory. Every container in the Pod can mount it. Nothing reaches a disk, or etcd.",
+    label: below(30), box: [-90, -40, 90, 55], art: memo(chip(S, 8, 6, 2, "file")),
+  },
+  {
+    id: "v.side", level: "vault", g: [24, -4], foot: [23, 16], name: "vault-agent", sub: "sidecar · stays for the Pod's life",
+    about: "The sidecar. It logs in on its own, keeps its token alive, and fetches the secret again every five minutes, so the file follows changes made in Vault.",
+    label: below(36), box: [-90, -50, 90, 60], art: memo(chip(S, 10, 7, 4, "sidecar")),
+  },
+]
+
 const place = (d: Def): Actor => ({ ...d, pos: toScreen(d.level, d.g) })
 
 export const ACTORS: Actor[] = [
@@ -517,6 +563,7 @@ export const ACTORS: Actor[] = [
   ...ADMISSION,
   ...FALCO,
   ...GPU,
+  ...VAULT,
 ].map(place)
 
 const BADGE: Record<ResourceKind, string> = {
@@ -613,6 +660,7 @@ export const CABLES: Record<Level, Cable[]> = {
     cable("node2", "node3", [36, -26], [36, -62]),
     cable("cloud", "node3", [84, -62], [36, -62]),
     cable("sts", "oidc", [96, -28], [96, -70], [78, -70]),
+    cable("vault", "node1", [84, -8], [54, -8], [54, 10], [36, 10]),
     cable("lb", "node1", [80, -8], [54, -8], [54, 10], [36, 10]),
     cable("lb", "node2", [80, -8], [54, -8], [54, -26], [36, -26]),
     cable("visitor", "lb", [80, 31], [80, -8]),
@@ -687,6 +735,16 @@ export const CABLES: Record<Level, Cable[]> = {
     cable("f.sidekick", "f.slack", [92, -28], [132, -28]),
     cable("f.sidekick", "f.talon", [92, -28], [92, 14]),
   ],
+  // the agents' calls go up to Vault; Vault's call to the API server goes over the top, behind the node
+  vault: [
+    cable("v.token", "v.init", [-48, -44], [0, -44]),
+    cable("v.init", "v.vault", [0, -44], [52, -44]),
+    cable("v.init", "v.file", [0, -44], [0, -4], [-24, -4]),
+    cable("v.web", "v.file", [-72, -4], [-24, -4]),
+    cable("v.side", "v.file", [24, -4], [-24, -4]),
+    cable("v.side", "v.vault", [24, -4], [52, -4], [52, -44]),
+    cable("v.vault", "v.api", [52, -44], [52, -70], [-110, -70], [-110, -44]),
+  ],
 }
 
 /** Where a bus splits: drawn as a small ring. */
@@ -700,6 +758,7 @@ export const JOINTS: Record<Level, Point[]> = {
   admission: [],
   falco: [],
   gpu: [],
+  vault: [],
 }
 
 /** The plate each level stands on, in ground units, and what is written on it (one line per \\n). */
@@ -713,6 +772,7 @@ export const FLOORS: Record<Level, { x0: number; x1: number; y0: number; y1: num
   admission: { x0: -84, x1: 106, y0: -55, y1: 44, text: "cluster", at: [84, 40.6] },
   falco: { x0: -110, x1: 66, y0: -52, y1: 66, text: "node-2 · 10.0.1.12", at: [18, 62.6] },
   gpu: { x0: -70, x1: 76, y0: -58, y1: 68, text: "node-2 · 10.0.1.12", at: [36, 64.6] },
+  vault: { x0: -102, x1: 46, y0: -60, y1: 22, text: "node-2 · 10.0.1.12", at: [-60, 19.6] },
 }
 
 export type Floor = (typeof FLOORS)[Level]
@@ -799,6 +859,13 @@ export const GROUPS: Group[] = [
     members: ["f.libs", "f.meta", "f.rules", "f.out"],
     hub: "f.libs",
     floor: { x0: -14, x1: 58, y0: -44, y1: 22, text: "Pod falco-x9k2v", at: [22, 19.6] },
+  },
+  {
+    id: "v.pod", level: "vault", name: "Pod web-…-x2kqp",
+    about: "One Pod with three containers. The init container runs first and exits, the app and the sidecar then run side by side and share one memory-backed volume. The token file is not in that volume: only the two agent containers can read it.",
+    members: ["v.token", "v.init", "v.web", "v.file", "v.side"],
+    hub: "v.web",
+    floor: { x0: -88, x1: 38, y0: -58, y1: 14, text: "Pod web-…-x2kqp", at: [-86, 11.6] },
   },
 ]
 
@@ -1003,6 +1070,7 @@ export const LEVEL_NAME: Record<Level, string> = {
   admission: "Inside the API server",
   falco: "node-2, with Falco",
   gpu: "node-2, with a GPU",
+  vault: "Pod web-…-x2kqp, with the Vault agent",
 }
 
 /** The chain of levels above and including this one, for the breadcrumb. */
