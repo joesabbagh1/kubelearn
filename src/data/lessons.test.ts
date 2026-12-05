@@ -18,7 +18,7 @@ test("every lesson is written", () => {
     "dns-in-cluster", "ingress-gateway", "network-policy", "cilium-ebpf", "service-mesh-istio",
     "starting-a-container", "image-pull", "probes-restarts",
     "oom-killed", "mounting-volume", "gpu-device-plugin", "list-and-watch",
-    "the-scheduler", "pending-pod", "reconcile-loops", "node-goes-dark", "node-joins", "draining-a-node", "upgrading-the-cluster", "etcd-backup-restore",
+    "the-scheduler", "pending-pod", "stuck-namespace", "reconcile-loops", "node-goes-dark", "node-joins", "draining-a-node", "upgrading-the-cluster", "etcd-backup-restore",
     "graceful-shutdown", "autoscaling", "keda-scale-to-zero", "model-server-startup", "configmaps-secrets",
     "statefulset-storage", "jobs-cronjobs", "rbac-tokens", "pod-cloud-credentials", "vault-agent-injector", "cert-manager-tls", "kyverno-policies", "tenant-quotas", "falco-alerts",
   ])
@@ -200,6 +200,25 @@ describe("the Argo CD lesson", () => {
     const edges = workloadNodes(resourcesAt(lesson, stuck.step, stuck.index + 1), podsAt(lesson, stuck.step, stuck.index + 1))
     expect(edges.filter(([a]) => a === "web-rs3")).toEqual([["web-rs3", "node1"]])
     expect(edges.filter(([a]) => a === "web-rs2")).toEqual([["web-rs2", "node1"], ["web-rs2", "node2"]])
+  })
+})
+
+describe("the stuck-namespace lesson", () => {
+  const lesson = lessonById("stuck-namespace")!
+  const { events } = timeline(lesson)
+  const at = (id: string) => events.find((e) => e.id === id)!
+
+  test("the namespace outlives everything in it, and the PVC outlives the Pod that mounts it", () => {
+    const gone = (card: string) => events.find((e) => e.res && card in e.res && e.res[card] === null)!
+    expect(gone("uploads-pvc").at).toBeGreaterThan(events.filter((e) => e.pods?.node2).at(-1)!.at)
+    for (const card of ["web-deploy", "web-rs", "web-svc", "uploads-pvc", "preview-db"]) {
+      expect(gone(card).at, card).toBeLessThan(gone("ns-preview").at)
+    }
+  })
+
+  test("the namespace's own finalizer is removed only after the last finalizer inside it", () => {
+    expect(at("sn18").at).toBeLessThan(at("sn20").at)
+    expect(at("sn20").info).toContain("/finalize")
   })
 })
 
