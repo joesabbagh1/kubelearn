@@ -15,7 +15,7 @@ test("every lesson is written", () => {
   expect(LESSONS.map((l) => l.id)).toEqual([
     "deploy-an-app", "request-finds-pod", "rolling-update", "canary-rollout", "argocd-gitops", "helm-install",
     "pod-to-pod-same-node", "pod-to-pod-across-nodes", "pod-calls-service",
-    "dns-in-cluster", "ingress-gateway", "network-policy", "cilium-ebpf", "service-mesh-istio",
+    "dns-in-cluster", "loadbalancer-service", "ingress-gateway", "network-policy", "cilium-ebpf", "service-mesh-istio",
     "starting-a-container", "image-pull", "probes-restarts", "init-sidecars",
     "oom-killed", "logs-exec-port-forward", "mounting-volume", "gpu-device-plugin", "list-and-watch",
     "the-scheduler", "pending-pod", "stuck-namespace", "reconcile-loops", "node-goes-dark", "node-joins", "draining-a-node", "upgrading-the-cluster", "etcd-backup-restore",
@@ -412,5 +412,25 @@ describe("the init containers and sidecars lesson", () => {
 
   test("on shutdown the app is stopped before its sidecar", () => {
     expect(at("is26")).toBeLessThan(at("is28"))
+  })
+})
+
+describe("the LoadBalancer Service lesson", () => {
+  const lesson = lessonById("loadbalancer-service")!
+  const { events } = timeline(lesson)
+  const at = (id: string) => events.findIndex((e) => e.id === id)
+
+  test("the finalizer goes on before the load balancer is created, and comes off after it is deleted", () => {
+    expect(at("lb5")).toBeLessThan(at("lb6"))
+    expect(at("lb21")).toBeLessThan(at("lb22"))
+  })
+
+  test("the address is written back only after AWS has answered", () => {
+    expect(at("lb8")).toBeLessThan(at("lb9"))
+  })
+
+  test("with Local, the health check moves before node-2 is taken out", () => {
+    expect(at("lb16")).toBeLessThan(at("lb17"))
+    expect(at("lb17")).toBeLessThan(at("lb18"))
   })
 })

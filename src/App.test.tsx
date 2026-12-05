@@ -84,7 +84,7 @@ test("the Lessons link opens a page that searches and filters every lesson", asy
   expect(window.location.pathname).toBe("/lessons")
   const page = screen.getByRole("main", { name: "Kubernetes lessons" })
   const lessonLinks = () => within(page).queryAllByRole("link").filter((a) => /^\/[^/]+$/.test(a.getAttribute("href")!))
-  expect(lessonLinks()).toHaveLength(48)
+  expect(lessonLinks()).toHaveLength(49)
 
   await user.click(within(page).getByRole("radio", { name: /^Control plane/ }))
   expect(lessonLinks()).toHaveLength(12)
@@ -92,7 +92,7 @@ test("the Lessons link opens a page that searches and filters every lesson", asy
   await user.click(within(page).getByRole("radio", { name: /^All/ }))
   await user.type(within(page).getByRole("searchbox", { name: "Search lessons and steps" }), "dns")
   expect(lessonLinks().map((a) => a.textContent)).toContain("DNS in the cluster")
-  expect(lessonLinks().length).toBeLessThan(48)
+  expect(lessonLinks().length).toBeLessThan(49)
 
   await user.click(within(page).getByRole("link", { name: "DNS in the cluster" }))
   expect(within(details()).getByRole("heading", { name: "DNS in the cluster" })).toBeTruthy()
@@ -214,7 +214,7 @@ test("a category on the homepage opens the lessons page filtered to it", async (
   const user = userEvent.setup()
   window.history.replaceState(null, "", "/")
   render(<App />)
-  await user.click(screen.getByRole("link", { name: "Network 9 lessons" }))
+  await user.click(screen.getByRole("link", { name: "Network 10 lessons" }))
   const page = await screen.findByRole("main", { name: "Kubernetes lessons" })
   expect(within(page).getByRole("radio", { name: /^Network/ }).getAttribute("aria-checked")).toBe("true")
   expect(within(page).queryByRole("heading", { name: /^Node/ })).toBeNull()

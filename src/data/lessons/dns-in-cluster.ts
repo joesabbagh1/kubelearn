@@ -280,7 +280,7 @@ export const dnsInCluster: Lesson = {
     facts: [
       ["INSIDE NAME", "1 query · ≈ 1 ms"],
       ["OUTSIDE NAME", "4 queries · 3 of them wasted"],
-      ["NEXT", "Ingress and Gateway API"],
+      ["NEXT", "A LoadBalancer Service"],
     ],
   },
 }
