@@ -53,6 +53,8 @@ const GEOMETRY: Record<Level, { origin: Point; k: number }> = {
   vault: { origin: [500, 320], k: 0.78 },
   argocd: { origin: [500, 320], k: 0.78 },
   certmanager: { origin: [500, 320], k: 0.78 },
+  prom: { origin: [500, 320], k: 0.78 },
+  streams: { origin: [500, 320], k: 0.78 },
 }
 
 export const toScreen = (level: Level, [x, y]: Point): Point => {
@@ -160,6 +162,11 @@ const CLUSTER: Def[] = [
     id: "sigstore", level: "cluster", g: [120, 34], foot: [18, 18], name: "Sigstore", sub: "Fulcio · Rekor",
     about: "A public signing service. Rekor is an append-only log of signatures that anyone can search; Fulcio issues short-lived certificates to CI jobs that prove who they are.",
     label: below(42), box: [-90, -60, 90, 80], art: memo(rack(S * 0.85, "SIG")),
+  },
+  {
+    id: "charts", level: "cluster", g: [-40, 50], foot: [18, 18], name: "Chart registry", sub: "registry.example.com · OCI",
+    about: "An OCI registry, the same kind that holds container images. Here it holds Helm charts: each version a small tar.gz of templates and default values.",
+    label: below(42), box: [-90, -60, 90, 80], art: memo(rack(S * 0.85, "OCI")),
   },
   {
     id: "oidc", level: "cluster", g: [78, -70], foot: [18, 18], name: "OIDC issuer", sub: "kubelearn-oidc.s3…amazonaws.com",
@@ -647,6 +654,76 @@ const CERTMANAGER: Def[] = [
   },
 ]
 
+/** node-1 with the Prometheus stack on it: the operator that writes the config, the sidecar that reloads it,
+ *  the server that scrapes and stores, Alertmanager, and one of web's Pods as a target. */
+const PROM: Def[] = [
+  {
+    id: "pr.api", level: "prom", g: [-96, -44], foot: [14, 14], name: "API server", sub: "10.0.0.10:6443",
+    about: "The cluster's API server. The operator reads ServiceMonitors from it and writes Prometheus's config back into it; Prometheus watches it to find its targets.",
+    label: below(36), box: [-70, -60, 70, 60], art: memo(apiServer(S * 0.6)),
+  },
+  {
+    id: "pr.op", level: "prom", g: [-44, -44], foot: [23, 16], name: "prometheus-operator", sub: "turns custom resources into config",
+    about: "A controller. It watches ServiceMonitors and PrometheusRules and writes the plain Prometheus configuration they add up to into a Secret. It never scrapes anything itself.",
+    label: below(36), box: [-100, -50, 100, 60], art: memo(chip(S, 10, 7, 4, "operator")),
+  },
+  {
+    id: "pr.reload", level: "prom", g: [4, -44], foot: [21, 16], name: "config-reloader", sub: "sidecar in the Prometheus Pod",
+    about: "A small container beside Prometheus. It watches the mounted config, unpacks it when it changes, and tells Prometheus to reload.",
+    label: below(36), box: [-90, -50, 90, 60], art: memo(chip(S, 9, 7, 3, "reloader")),
+  },
+  {
+    id: "pr.am", level: "prom", g: [56, -44], foot: [21, 16], name: "Alertmanager", sub: "10.244.1.31:9093",
+    about: "Receives alerts from Prometheus, groups them, silences what it's told to, and sends notifications. Prometheus decides that something is wrong; Alertmanager decides who hears about it.",
+    label: below(36), box: [-90, -50, 90, 60], art: memo(chip(S, 9, 7, 3, "alertmanager")),
+  },
+  {
+    id: "pr.tsdb", level: "prom", g: [-44, 4], foot: [21, 16], name: "TSDB", sub: "/prometheus · a PVC",
+    about: "Prometheus's own database on a volume: the newest two hours in memory, with a write-ahead log on disk, and older data in two-hour blocks.",
+    label: below(36), box: [-90, -50, 90, 60], art: memo(chip(S, 9, 7, 3, "tsdb")),
+  },
+  {
+    id: "pr.prom", level: "prom", g: [4, 4], foot: [23, 18], name: "prometheus", sub: "10.244.1.30:9090",
+    about: "The Prometheus server. It finds targets through the API server, pulls their metrics every 30 seconds, stores them, answers PromQL, and evaluates alert rules.",
+    label: below(40), box: [-90, -60, 90, 60], art: memo(chip(S, 10, 8, 5, "prometheus", "hot")),
+  },
+  {
+    id: "pr.web", level: "prom", g: [56, 4], foot: [20, 20], name: "web-…-kq9tw", sub: "10.244.1.12 · /metrics on :8081",
+    about: "One of web's three Pods, the one on node-1. Its HTTP library keeps counters in memory and prints them as text whenever someone asks for /metrics.",
+    label: below(46), box: [-90, -70, 90, 75], art: memo(pod(S * 0.85)),
+  },
+]
+
+/** node-2 as kubectl logs, exec and port-forward reach it: the kubelet's port, the runtime's streaming server,
+ *  the log files on disk, and the Pod at the end of every stream. */
+const STREAMS: Def[] = [
+  {
+    id: "sx.api", level: "streams", g: [-96, -44], foot: [14, 14], name: "API server", sub: "10.0.0.10:6443",
+    about: "The cluster's API server. kubectl's logs, exec and port-forward requests all end here first; it checks them, then opens a connection of its own to the kubelet.",
+    label: below(36), box: [-70, -60, 70, 60], art: memo(apiServer(S * 0.6)),
+  },
+  {
+    id: "sx.kubelet", level: "streams", g: [-44, -44], foot: [21, 16], name: "kubelet", sub: "10.0.1.12:10250 · HTTPS",
+    about: "The node agent, with an HTTPS server of its own on port 10250. It answers log requests from files, and hands exec and port-forward on to the container runtime.",
+    label: below(36), box: [-80, -50, 80, 60], art: memo(chip(S, 9, 7, 3, "kubelet", "hot")),
+  },
+  {
+    id: "sx.cri", level: "streams", g: [4, -44], foot: [25, 16], name: "containerd", sub: "CRI · streaming server on 127.0.0.1",
+    about: "The container runtime. For exec and port-forward it opens a short-lived streaming endpoint on the node's loopback and gives the kubelet its URL. It also writes every container's output to a log file.",
+    label: below(36), box: [-90, -50, 90, 60], art: memo(chip(S, 11, 7, 3, "containerd")),
+  },
+  {
+    id: "sx.logs", level: "streams", g: [-20, 8], foot: [19, 13], name: "/var/log/pods/…", sub: "one file per container start",
+    about: "Where a container's stdout and stderr end up: plain files on node-2's disk, one line per write, each with a timestamp and the stream it came from.",
+    label: below(30), box: [-100, -40, 100, 55], art: memo(chip(S, 8, 6, 2, "0.log")),
+  },
+  {
+    id: "sx.web", level: "streams", g: [52, -12], foot: [20, 20], name: "web-…-x2kqp", sub: "10.244.2.17 · web :8080",
+    about: "The web Pod. Its container writes logs to stdout, runs whatever exec starts inside its namespaces, and listens on 8080, which port-forward reaches from inside the Pod.",
+    label: below(46), box: [-90, -70, 90, 75], art: memo(pod(S * 0.85)),
+  },
+]
+
 const place = (d: Def): Actor => ({ ...d, pos: toScreen(d.level, d.g) })
 
 export const ACTORS: Actor[] = [
@@ -662,13 +739,15 @@ export const ACTORS: Actor[] = [
   ...VAULT,
   ...ARGOCD,
   ...CERTMANAGER,
+  ...PROM,
+  ...STREAMS,
 ].map(place)
 
 const BADGE: Record<ResourceKind, string> = {
   deployment: "DEP", replicaset: "RS", service: "SVC", hpa: "HPA", statefulset: "STS",
   job: "JOB", cronjob: "CJ", configmap: "CM", secret: "SEC", ingress: "ING",
   pvc: "PVC", pv: "PV", daemonset: "DS", policy: "POL", policyreport: "REP", networkpolicy: "NP", csr: "CSR", pdb: "PDB", scaledobject: "SO", resourcequota: "RQ", limitrange: "LR", pod: "POD",
-  application: "APP", issuer: "ISS", certificate: "CRT", certificaterequest: "CR", order: "ORD", challenge: "CHL",
+  application: "APP", servicemonitor: "SM", prometheusrule: "RUL", namespace: "NS", database: "DB", issuer: "ISS", certificate: "CRT", certificaterequest: "CR", order: "ORD", challenge: "CHL",
 }
 
 const resource = (id: string, kind: ResourceKind, name: string, sub: string, about: string, g: Point, label?: Actor["label"]): Actor =>
@@ -717,6 +796,9 @@ const RESOURCES: Actor[] = [
   resource("team-quota", "resourcequota", "ResourceQuota team-a", "pods 0/5", "Hard limits on what the namespace may use in total: CPU and memory requests, and the number of Pods. Checked when each Pod is created.", [28, -68]),
   resource("team-limits", "limitrange", "LimitRange defaults", "100m / 128Mi", "Default requests and limits for containers that don't set their own, filled in when each Pod is created.", [-4, -68], [0, -52, "middle"]),
   resource("nightly-job", "job", "Job nightly-report", "made by CronJob", "A Job stamped from a CronJob template on one schedule tick. Its name carries the tick's epoch-minutes.", [28, -100]),
+  // a namespace being deleted, and the custom resource that holds it up
+  resource("ns-preview", "namespace", "Namespace preview-42", "Terminating", "A namespace: a name that every namespaced object in it carries. Deleting one deletes everything in it first, and it stays, Terminating, until that is done.", [28, -100], [0, -52, "middle"]),
+  resource("preview-db", "database", "Database preview-db", "db.example.com/v1", "A custom resource that an operator watches: it stands for a real database on a server outside the cluster. Its finalizer is the operator's promise to drop that database before the object goes.", [60, -68], [0, -52, "middle"]),
   // cert-manager's chain: the issuer on the left, then two rows behind node-2, the Certificate and its Secret in front
   resource("cm-issuer", "issuer", "ClusterIssuer letsencrypt-prod", "ACME · HTTP-01", "Where certificates come from: Let's Encrypt's production directory, the ACME account to use, and how to prove a name, here by serving a file through ingress-nginx.", [-66, -12]),
   resource("cm-cert", "certificate", "Certificate tls-shop", "shop.example.com", "What you want: a certificate for these names, from this issuer, kept in this Secret and renewed before it runs out. cert-manager made this one from the Ingress.", [-4, -68]),
@@ -724,6 +806,11 @@ const RESOURCES: Actor[] = [
   resource("cm-order", "order", "Order tls-shop-1-34128…", "ACME order", "The ACME order behind one CertificateRequest: which names it covers, which proofs Let's Encrypt still wants, and where to send the CSR once they are done.", [28, -100], [0, -52, "middle"]),
   resource("cm-challenge", "challenge", "Challenge …-18983", "HTTP-01 · shop.example.com", "One proof for one name. cert-manager starts a solver for it, checks it can be reached, and tells Let's Encrypt to look.", [60, -100], [0, -52, "middle"]),
   resource("cm-secret", "secret", "Secret tls-shop", "kubernetes.io/tls", "The certificate chain and its private key, as tls.crt and tls.key. The Ingress names it, and ingress-nginx serves what is in it.", [-4, -100], [0, -52, "middle"]),
+  // the Prometheus stack's custom resources, and the config the operator makes from them
+  resource("web-sm", "servicemonitor", "ServiceMonitor web", "port metrics · 30s", "A Prometheus Operator custom resource: which Services' endpoints to scrape, on which port and path, and how often. The operator turns it into a scrape job.", [28, -68]),
+  resource("web-rule", "prometheusrule", "PrometheusRule web", "1 alert", "A Prometheus Operator custom resource holding alert rules: PromQL expressions that, when they stay true long enough, become alerts.", [-4, -68], [0, -52, "middle"]),
+  resource("prom-config", "secret", "Secret prometheus-k8s", "prometheus.yaml.gz", "The plain Prometheus configuration the operator generated, gzipped. The Prometheus Pod mounts it; nobody edits it by hand.", [60, -100], [0, -52, "middle"]),
+  resource("helm-release", "secret", "sh.helm.release.v1.web.v1", "helm.sh/release.v1", "A Helm release record: a Secret in the release's namespace holding the chart, the values and the rendered manifest of one revision, gzipped. helm list, upgrade and rollback read these; nothing else in the cluster does.", [-4, -100], [0, -52, "middle"]),
   resource("search-pod", "pod", "Pod search", "Pending", "A Pod with no node: it exists only as a record in the API until the scheduler places it.", [28, -68]),
 ]
 
@@ -769,6 +856,7 @@ export const CABLES: Record<Level, Cable[]> = {
     cable("node2", "node3", [36, -26], [36, -62]),
     cable("cloud", "node3", [84, -62], [36, -62]),
     cable("sts", "oidc", [96, -28], [96, -70], [78, -70]),
+    cable("charts", "you", [-40, 50], [0, 50]),
     cable("letsencrypt", "node1", [96, -40], [54, -40], [54, 10], [36, 10]),
     cable("vault", "node1", [84, -8], [54, -8], [54, 10], [36, 10]),
     cable("git", "node1", [84, -8], [54, -8], [54, 10], [36, 10]),
@@ -870,6 +958,24 @@ export const CABLES: Record<Level, Cable[]> = {
     cable("ac.server", "ac.api", [-24, 4], [-96, 4], [-96, -44]),
   ],
   // the ACME calls go straight out; anything fetching shop.example.com comes back in through the load balancer;
+  // config comes in over the top from the API server; targets are found through the API server under the TSDB
+  prom: [
+    cable("pr.api", "pr.op", [-96, -44], [-44, -44]),
+    cable("pr.api", "pr.reload", [-96, -44], [-96, -66], [4, -66], [4, -44]),
+    cable("pr.reload", "pr.prom", [4, -44], [4, 4]),
+    cable("pr.prom", "pr.tsdb", [4, 4], [-44, 4]),
+    cable("pr.prom", "pr.web", [4, 4], [56, 4]),
+    cable("pr.prom", "pr.am", [4, 4], [30, 4], [30, -44], [56, -44]),
+    cable("pr.prom", "pr.api", [4, 4], [4, 24], [-96, 24], [-96, -44]),
+  ],
+  // the API server only reaches the kubelet; the kubelet reads the files itself and hands streams to containerd
+  streams: [
+    cable("sx.api", "sx.kubelet", [-96, -44], [-44, -44]),
+    cable("sx.kubelet", "sx.cri", [-44, -44], [4, -44]),
+    cable("sx.cri", "sx.web", [4, -44], [52, -44], [52, -12]),
+    cable("sx.cri", "sx.logs", [4, -44], [4, 8], [-20, 8]),
+    cable("sx.kubelet", "sx.logs", [-44, -44], [-44, 8], [-20, 8]),
+  ],
   // ingress-nginx's watch runs under the solver to the API server
   certmanager: [
     cable("cm.ctrl", "cm.api", [-44, -44], [-96, -44]),
@@ -896,6 +1002,8 @@ export const JOINTS: Record<Level, Point[]> = {
   vault: [],
   argocd: [],
   certmanager: [[40, 4]],
+  prom: [[30, 4]],
+  streams: [],
 }
 
 /** The plate each level stands on, in ground units, and what is written on it (one line per \\n). */
@@ -912,6 +1020,8 @@ export const FLOORS: Record<Level, { x0: number; x1: number; y0: number; y1: num
   vault: { x0: -102, x1: 46, y0: -60, y1: 22, text: "node-2 · 10.0.1.12", at: [-60, 19.6] },
   argocd: { x0: -74, x1: 38, y0: -70, y1: 34, text: "node-1 · 10.0.1.11", at: [4, 30.4] },
   certmanager: { x0: -72, x1: 28, y0: -66, y1: 44, text: "node-1 · 10.0.1.11", at: [-70, 40.4] },
+  prom: { x0: -72, x1: 80, y0: -60, y1: 42, text: "node-1 · 10.0.1.11", at: [-70, 38.4] },
+  streams: { x0: -72, x1: 78, y0: -62, y1: 28, text: "node-2 · 10.0.1.12", at: [-70, 24.4] },
 }
 
 export type Floor = (typeof FLOORS)[Level]
@@ -1223,6 +1333,8 @@ export const LEVEL_NAME: Record<Level, string> = {
   vault: "Pod web-…-x2kqp, with the Vault agent",
   argocd: "node-1, with Argo CD",
   certmanager: "node-1, with cert-manager",
+  prom: "node-1, with Prometheus",
+  streams: "node-2, streaming to kubectl",
 }
 
 /** The chain of levels above and including this one, for the breadcrumb. */

@@ -177,7 +177,7 @@ export const oomKilled: Lesson = {
     facts: [
       ["MECHANISM", "cgroup memory.max → kernel OOM killer"],
       ["TELL", "exit 137 · reason OOMKilled"],
-      ["NEXT", "Mounting a volume"],
+      ["NEXT", "Logs, exec and port-forward"],
     ],
   },
 }
