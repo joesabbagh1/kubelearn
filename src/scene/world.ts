@@ -147,6 +147,21 @@ const CLUSTER: Def[] = [
     label: below(42), box: [-90, -60, 90, 80], art: memo(rack(S * 0.85, "ACME")),
   },
   {
+    id: "registry", level: "cluster", g: [84, -8], foot: [18, 18], name: "Registry", sub: "registry.example.com",
+    about: "The container registry outside the cluster. It holds each image under its digest, the tags that point at digests, and cosign's signatures beside them.",
+    label: below(42), box: [-90, -60, 90, 80], art: memo(rack(S * 0.85, "OCI")),
+  },
+  {
+    id: "ci", level: "cluster", g: [84, 34], foot: [18, 18], name: "GitHub Actions", sub: "shop/web · release.yml",
+    about: "The release pipeline. It builds the image, pushes it, and signs its digest with cosign. It is the only thing that should be able to make a signature the cluster accepts.",
+    label: below(42), box: [-90, -60, 90, 80], art: memo(rack(S * 0.85, "CI")),
+  },
+  {
+    id: "sigstore", level: "cluster", g: [120, 34], foot: [18, 18], name: "Sigstore", sub: "Fulcio · Rekor",
+    about: "A public signing service. Rekor is an append-only log of signatures that anyone can search; Fulcio issues short-lived certificates to CI jobs that prove who they are.",
+    label: below(42), box: [-90, -60, 90, 80], art: memo(rack(S * 0.85, "SIG")),
+  },
+  {
     id: "oidc", level: "cluster", g: [78, -70], foot: [18, 18], name: "OIDC issuer", sub: "kubelearn-oidc.s3…amazonaws.com",
     about: "Where the cluster publishes its token issuer's discovery document and public keys, so anyone can check a ServiceAccount token's signature without asking the cluster.",
     label: below(42), box: [-90, -60, 90, 80], art: memo(rack(S * 0.85, "OIDC")),
@@ -397,6 +412,11 @@ const ADMISSION: Def[] = [
     id: "g.engine", level: "admission", g: [52, -30], optional: true, foot: [20, 16], name: "CEL engine", sub: "your policies",
     about: "Runs the expressions in your policies, compiled ahead of time, on the object it's given.",
     label: [0, -50, "middle"], box: [-70, -75, 70, 40], art: memo(chip(S, 9, 7, 3, "CEL")),
+  },
+  {
+    id: "g.registry", level: "admission", g: [92, -30], optional: true, foot: [18, 18], name: "Registry", sub: "registry.example.com",
+    about: "The image registry, outside the cluster. Kyverno asks it which digest a tag points to, and fetches the signatures stored under that digest.",
+    label: below(38), box: [-80, -60, 80, 70], art: memo(rack(S * 0.7, "OCI")),
   },
 ]
 
@@ -690,6 +710,7 @@ const RESOURCES: Actor[] = [
   resource("kyv-vpol", "policy", "disallow-latest-tag", "ValidatingPolicy", "A ValidatingPolicy: an expression that must be true for every Pod, and for everything that makes Pods.", [28, -68]),
   resource("kyv-mpol", "policy", "default-seccomp", "MutatingPolicy", "A MutatingPolicy: sets the seccomp profile on Pods on their way in.", [60, -68], [0, -52, "middle"]),
   resource("kyv-gpol", "policy", "default-deny", "GeneratingPolicy", "A GeneratingPolicy: puts a NetworkPolicy in every new namespace.", [-4, -68], [0, -52, "middle"]),
+  resource("sig-ivpol", "policy", "signed-images", "ImageValidatingPolicy", "An ImageValidatingPolicy: which images must be signed, and whose signature counts. Kyverno checks it for every Pod, and everything that makes Pods.", [28, -68]),
   resource("kyv-report", "policyreport", "PolicyReport tools", "results", "What the policies say about one object as it is now. Kyverno writes it; you read it with kubectl.", [28, -100], [0, -52, "middle"]),
   resource("kyv-netpol", "networkpolicy", "NetworkPolicy", "team-a/default-deny", "Created by Kyverno, not by you: blocks incoming traffic to every Pod in team-a until something allows it.", [-4, -100], [0, -52, "middle"]),
   resource("node3-csr", "csr", "CSR csr-7bq4z", "node-3's client certificate", "A CertificateSigningRequest: the kubelet's public key and the name it wants, waiting for a controller to approve and sign it.", [-4, -68], [0, -52, "middle"]),
@@ -752,6 +773,10 @@ export const CABLES: Record<Level, Cable[]> = {
     cable("vault", "node1", [84, -8], [54, -8], [54, 10], [36, 10]),
     cable("git", "node1", [84, -8], [54, -8], [54, 10], [36, 10]),
     cable("lb", "node1", [80, -8], [54, -8], [54, 10], [36, 10]),
+    cable("registry", "node1", [84, -8], [54, -8], [54, 10], [36, 10]),
+    cable("registry", "node2", [84, -8], [54, -8], [54, -26], [36, -26]),
+    cable("ci", "registry", [84, 34], [84, -8]),
+    cable("ci", "sigstore", [84, 34], [120, 34]),
     cable("lb", "node2", [80, -8], [54, -8], [54, -26], [36, -26]),
     cable("visitor", "lb", [80, 31], [80, -8]),
     cable("visitor", "resolver", [80, 31], [80, 55]),
@@ -796,6 +821,7 @@ export const CABLES: Record<Level, Cable[]> = {
     cable("g.mutate", "g.kyverno", [-4, 14], [-4, -30], [16, -30]),
     cable("g.validate", "g.kyverno", [52, 14], [52, -9], [16, -9], [16, -30]),
     cable("g.kyverno", "g.engine", [16, -30], [52, -30]),
+    cable("g.engine", "g.registry", [52, -30], [92, -30]),
   ],
   gpu: [
     cable("gp.api", "gp.kubelet", [-90, -44], [-30, -44]),
