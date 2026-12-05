@@ -90,6 +90,8 @@ export type ResourceKind =
   | "limitrange"
   | "pod"
   | "application"
+  | "namespace"
+  | "database"
 
 export interface Resource {
   kind: ResourceKind

@@ -59,6 +59,8 @@ const PROPER: Record<string, string> = {
   MUTATINGPOLICY: "MutatingPolicy",
   NAMESPACE: "Namespace",
   NETWORKPOLICY: "NetworkPolicy",
+  NAMESPACECONTENTREMAINING: "NamespaceContentRemaining",
+  NAMESPACEFINALIZERSREMAINING: "NamespaceFinalizersRemaining",
   NODEPORT: "NodePort",
   NODERESTRICTION: "NodeRestriction",
   OOMKILLED: "OOMKilled",

@@ -606,7 +606,7 @@ const BADGE: Record<ResourceKind, string> = {
   deployment: "DEP", replicaset: "RS", service: "SVC", hpa: "HPA", statefulset: "STS",
   job: "JOB", cronjob: "CJ", configmap: "CM", secret: "SEC", ingress: "ING",
   pvc: "PVC", pv: "PV", daemonset: "DS", policy: "POL", policyreport: "REP", networkpolicy: "NP", csr: "CSR", pdb: "PDB", scaledobject: "SO", resourcequota: "RQ", limitrange: "LR", pod: "POD",
-  application: "APP",
+  application: "APP", namespace: "NS", database: "DB",
 }
 
 const resource = (id: string, kind: ResourceKind, name: string, sub: string, about: string, g: Point, label?: Actor["label"]): Actor =>
@@ -654,6 +654,9 @@ const RESOURCES: Actor[] = [
   resource("team-quota", "resourcequota", "ResourceQuota team-a", "pods 0/5", "Hard limits on what the namespace may use in total: CPU and memory requests, and the number of Pods. Checked when each Pod is created.", [28, -68]),
   resource("team-limits", "limitrange", "LimitRange defaults", "100m / 128Mi", "Default requests and limits for containers that don't set their own, filled in when each Pod is created.", [-4, -68], [0, -52, "middle"]),
   resource("nightly-job", "job", "Job nightly-report", "made by CronJob", "A Job stamped from a CronJob template on one schedule tick. Its name carries the tick's epoch-minutes.", [28, -100]),
+  // a namespace being deleted, and the custom resource that holds it up
+  resource("ns-preview", "namespace", "Namespace preview-42", "Terminating", "A namespace: a name that every namespaced object in it carries. Deleting one deletes everything in it first, and it stays, Terminating, until that is done.", [28, -100], [0, -52, "middle"]),
+  resource("preview-db", "database", "Database preview-db", "db.example.com/v1", "A custom resource that an operator watches: it stands for a real database on a server outside the cluster. Its finalizer is the operator's promise to drop that database before the object goes.", [60, -68], [0, -52, "middle"]),
   resource("search-pod", "pod", "Pod search", "Pending", "A Pod with no node: it exists only as a record in the API until the scheduler places it.", [28, -68]),
 ]
 
