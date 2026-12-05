@@ -372,7 +372,7 @@ export const vaultAgentInjector: Lesson = {
       ["PROOF OF IDENTITY", "the Pod's ServiceAccount token · checked by TokenReview"],
       ["VAULT TOKEN", "1 h · one policy · kept from the app"],
       ["THE APP SEES", `${FILE} · a file in memory`],
-      ["NEXT", "Kyverno policies"],
+      ["NEXT", "A certificate from Let's Encrypt"],
     ],
   },
 }

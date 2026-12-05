@@ -9,6 +9,9 @@ test("titles in capitals become sentence case, keeping acronyms and kinds", () =
   expect(sentence("WAITING: CRASHLOOPBACKOFF")).toBe("Waiting: CrashLoopBackOff")
   expect(sentence("CREATE POD DB-0")).toBe("Create Pod db-0")
   expect(sentence("NDOTS:5 DECIDES")).toBe("ndots:5 decides")
+  expect(sentence("AN ACCOUNT WITH LET'S ENCRYPT")).toBe("An account with Let's Encrypt")
+  expect(sentence("INGRESS-SHIM CREATES A CERTIFICATE")).toBe("ingress-shim creates a certificate")
+  expect(sentence("INGRESS SHOP · SPEC")).toBe("Ingress shop · spec")
 })
 
 test("titles already in mixed case are left alone", () => {

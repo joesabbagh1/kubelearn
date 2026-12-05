@@ -52,6 +52,7 @@ const GEOMETRY: Record<Level, { origin: Point; k: number }> = {
   gpu: { origin: [500, 320], k: 0.78 },
   vault: { origin: [500, 320], k: 0.78 },
   argocd: { origin: [500, 320], k: 0.78 },
+  certmanager: { origin: [500, 320], k: 0.78 },
 }
 
 export const toScreen = (level: Level, [x, y]: Point): Point => {
@@ -139,6 +140,11 @@ const CLUSTER: Def[] = [
     id: "git", level: "cluster", g: [84, -8], foot: [18, 18], name: "GitHub", sub: "kubelearn/demo-config",
     about: "The Git repository that holds the manifests. It is the source of truth Argo CD syncs the cluster to, and it lives outside the cluster.",
     label: below(42), box: [-90, -60, 90, 80], art: memo(rack(S * 0.85, "GIT")),
+  },
+  {
+    id: "letsencrypt", level: "cluster", g: [96, -40], foot: [18, 18], name: "Let's Encrypt", sub: "acme-v02.api.letsencrypt.org",
+    about: "A public certificate authority that speaks ACME. It signs a certificate for a name only after it has seen proof that whoever asks controls that name.",
+    label: below(42), box: [-90, -60, 90, 80], art: memo(rack(S * 0.85, "ACME")),
   },
   {
     id: "oidc", level: "cluster", g: [78, -70], foot: [18, 18], name: "OIDC issuer", sub: "kubelearn-oidc.s3…amazonaws.com",
@@ -586,6 +592,41 @@ const ARGOCD: Def[] = [
   },
 ]
 
+/** node-1 as cert-manager uses it: the controller that drives ACME, the ingress controller that serves
+ *  the challenge, the solver Pod that answers it, and the two things outside the node they talk to. */
+const CERTMANAGER: Def[] = [
+  {
+    id: "cm.api", level: "certmanager", g: [-96, -44], foot: [14, 14], name: "API server", sub: "10.0.0.10:6443",
+    about: "The cluster's API server. cert-manager keeps every step of its work here as an object: Certificate, CertificateRequest, Order, Challenge.",
+    label: below(36), box: [-70, -60, 70, 60], art: memo(apiServer(S * 0.6)),
+  },
+  {
+    id: "cm.ctrl", level: "certmanager", g: [-44, -44], foot: [23, 16], name: "cert-manager", sub: "controller · namespace cert-manager",
+    about: "cert-manager's controller. It watches Certificates, and for an ACME issuer it is the ACME client: it signs every request to Let's Encrypt with the account key.",
+    label: below(36), box: [-100, -50, 100, 60], art: memo(chip(S, 10, 7, 4, "cert-manager", "hot")),
+  },
+  {
+    id: "cm.le", level: "certmanager", g: [56, -56], foot: [18, 18], name: "Let's Encrypt", sub: "acme-v02.api.letsencrypt.org",
+    about: "The certificate authority, outside the cluster. It hands out a token, fetches it back over plain HTTP from the name being certified, and signs only if the answer is right.",
+    label: below(42), box: [-90, -60, 90, 80], art: memo(rack(S * 0.85, "ACME")),
+  },
+  {
+    id: "cm.lb", level: "certmanager", g: [56, 4], foot: [22, 22], name: "Load balancer", sub: "203.0.113.50 · :80 :443",
+    about: "The cloud load balancer in front of ingress-nginx. shop.example.com resolves to it, so anything fetching that name from the internet comes in here.",
+    label: below(42), box: [-80, -50, 80, 80], art: memo(loadBalancer(S * 0.78)),
+  },
+  {
+    id: "cm.nginx", level: "certmanager", g: [4, 4], foot: [23, 16], name: "ingress-nginx", sub: "controller · 10.244.1.20",
+    about: "The ingress controller. It turns every Ingress into nginx rules, the solver's one-path Ingress included, and serves the certificate from each Ingress's TLS Secret.",
+    label: below(36), box: [-90, -50, 90, 60], art: memo(chip(S, 10, 7, 4, "ingress-nginx")),
+  },
+  {
+    id: "cm.solver", level: "certmanager", g: [-44, 4], foot: [21, 16], name: "acme solver", sub: "cm-acme-http-solver-x7k9d · :8089",
+    about: "A small Pod cert-manager starts for one challenge. It answers one URL with one string, and is deleted when the challenge is over.",
+    label: below(36), box: [-100, -50, 100, 60], art: memo(chip(S, 9, 7, 3, "solver", "hot")),
+  },
+]
+
 const place = (d: Def): Actor => ({ ...d, pos: toScreen(d.level, d.g) })
 
 export const ACTORS: Actor[] = [
@@ -600,13 +641,14 @@ export const ACTORS: Actor[] = [
   ...GPU,
   ...VAULT,
   ...ARGOCD,
+  ...CERTMANAGER,
 ].map(place)
 
 const BADGE: Record<ResourceKind, string> = {
   deployment: "DEP", replicaset: "RS", service: "SVC", hpa: "HPA", statefulset: "STS",
   job: "JOB", cronjob: "CJ", configmap: "CM", secret: "SEC", ingress: "ING",
   pvc: "PVC", pv: "PV", daemonset: "DS", policy: "POL", policyreport: "REP", networkpolicy: "NP", csr: "CSR", pdb: "PDB", scaledobject: "SO", resourcequota: "RQ", limitrange: "LR", pod: "POD",
-  application: "APP",
+  application: "APP", issuer: "ISS", certificate: "CRT", certificaterequest: "CR", order: "ORD", challenge: "CHL",
 }
 
 const resource = (id: string, kind: ResourceKind, name: string, sub: string, about: string, g: Point, label?: Actor["label"]): Actor =>
@@ -654,6 +696,13 @@ const RESOURCES: Actor[] = [
   resource("team-quota", "resourcequota", "ResourceQuota team-a", "pods 0/5", "Hard limits on what the namespace may use in total: CPU and memory requests, and the number of Pods. Checked when each Pod is created.", [28, -68]),
   resource("team-limits", "limitrange", "LimitRange defaults", "100m / 128Mi", "Default requests and limits for containers that don't set their own, filled in when each Pod is created.", [-4, -68], [0, -52, "middle"]),
   resource("nightly-job", "job", "Job nightly-report", "made by CronJob", "A Job stamped from a CronJob template on one schedule tick. Its name carries the tick's epoch-minutes.", [28, -100]),
+  // cert-manager's chain: the issuer on the left, then two rows behind node-2, the Certificate and its Secret in front
+  resource("cm-issuer", "issuer", "ClusterIssuer letsencrypt-prod", "ACME · HTTP-01", "Where certificates come from: Let's Encrypt's production directory, the ACME account to use, and how to prove a name, here by serving a file through ingress-nginx.", [-66, -12]),
+  resource("cm-cert", "certificate", "Certificate tls-shop", "shop.example.com", "What you want: a certificate for these names, from this issuer, kept in this Secret and renewed before it runs out. cert-manager made this one from the Ingress.", [-4, -68]),
+  resource("cm-cr", "certificaterequest", "CertificateRequest tls-shop-1", "one CSR", "One attempt at issuing: a certificate signing request for the Certificate's names, made with its private key. A new one is made for each renewal.", [28, -68]),
+  resource("cm-order", "order", "Order tls-shop-1-34128…", "ACME order", "The ACME order behind one CertificateRequest: which names it covers, which proofs Let's Encrypt still wants, and where to send the CSR once they are done.", [28, -100], [0, -52, "middle"]),
+  resource("cm-challenge", "challenge", "Challenge …-18983", "HTTP-01 · shop.example.com", "One proof for one name. cert-manager starts a solver for it, checks it can be reached, and tells Let's Encrypt to look.", [60, -100], [0, -52, "middle"]),
+  resource("cm-secret", "secret", "Secret tls-shop", "kubernetes.io/tls", "The certificate chain and its private key, as tls.crt and tls.key. The Ingress names it, and ingress-nginx serves what is in it.", [-4, -100], [0, -52, "middle"]),
   resource("search-pod", "pod", "Pod search", "Pending", "A Pod with no node: it exists only as a record in the API until the scheduler places it.", [28, -68]),
 ]
 
@@ -699,6 +748,7 @@ export const CABLES: Record<Level, Cable[]> = {
     cable("node2", "node3", [36, -26], [36, -62]),
     cable("cloud", "node3", [84, -62], [36, -62]),
     cable("sts", "oidc", [96, -28], [96, -70], [78, -70]),
+    cable("letsencrypt", "node1", [96, -40], [54, -40], [54, 10], [36, 10]),
     cable("vault", "node1", [84, -8], [54, -8], [54, 10], [36, 10]),
     cable("git", "node1", [84, -8], [54, -8], [54, 10], [36, 10]),
     cable("lb", "node1", [80, -8], [54, -8], [54, 10], [36, 10]),
@@ -793,6 +843,17 @@ export const CABLES: Record<Level, Cable[]> = {
     cable("ac.git", "ac.server", [56, -44], [56, 4], [-24, 4]),
     cable("ac.server", "ac.api", [-24, 4], [-96, 4], [-96, -44]),
   ],
+  // the ACME calls go straight out; anything fetching shop.example.com comes back in through the load balancer;
+  // ingress-nginx's watch runs under the solver to the API server
+  certmanager: [
+    cable("cm.ctrl", "cm.api", [-44, -44], [-96, -44]),
+    cable("cm.ctrl", "cm.le", [-44, -44], [-44, -56], [56, -56]),
+    cable("cm.le", "cm.lb", [56, -56], [56, 4]),
+    cable("cm.ctrl", "cm.lb", [-44, -44], [-44, -20], [40, -20], [40, 4], [56, 4]),
+    cable("cm.lb", "cm.nginx", [56, 4], [4, 4]),
+    cable("cm.nginx", "cm.solver", [4, 4], [-44, 4]),
+    cable("cm.nginx", "cm.api", [4, 4], [4, 30], [-96, 30], [-96, -44]),
+  ],
 }
 
 /** Where a bus splits: drawn as a small ring. */
@@ -808,6 +869,7 @@ export const JOINTS: Record<Level, Point[]> = {
   gpu: [],
   vault: [],
   argocd: [],
+  certmanager: [[40, 4]],
 }
 
 /** The plate each level stands on, in ground units, and what is written on it (one line per \\n). */
@@ -823,6 +885,7 @@ export const FLOORS: Record<Level, { x0: number; x1: number; y0: number; y1: num
   gpu: { x0: -70, x1: 76, y0: -58, y1: 68, text: "node-2 · 10.0.1.12", at: [36, 64.6] },
   vault: { x0: -102, x1: 46, y0: -60, y1: 22, text: "node-2 · 10.0.1.12", at: [-60, 19.6] },
   argocd: { x0: -74, x1: 38, y0: -70, y1: 34, text: "node-1 · 10.0.1.11", at: [4, 30.4] },
+  certmanager: { x0: -72, x1: 28, y0: -66, y1: 44, text: "node-1 · 10.0.1.11", at: [-70, 40.4] },
 }
 
 export type Floor = (typeof FLOORS)[Level]
@@ -1089,6 +1152,7 @@ export const RESOURCE_LINKS: [ActorId, ActorId][] = [
   ["shop-ing", "web-svc"],
   ["backup-cj", "backup-job"], ["backup-cj", "nightly-job"],
   ["uploads-pvc", "uploads-pv"],
+  ["cm-cert", "cm-cr"], ["cm-cr", "cm-order"], ["cm-order", "cm-challenge"], ["cm-cert", "cm-secret"],
   ["kyv-vpol", "kyv-report"], ["kyv-gpol", "kyv-netpol"],
 ]
 
@@ -1132,6 +1196,7 @@ export const LEVEL_NAME: Record<Level, string> = {
   gpu: "node-2, with a GPU",
   vault: "Pod web-…-x2kqp, with the Vault agent",
   argocd: "node-1, with Argo CD",
+  certmanager: "node-1, with cert-manager",
 }
 
 /** The chain of levels above and including this one, for the breadcrumb. */
