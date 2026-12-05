@@ -15,6 +15,7 @@ import { startingAContainer } from "./starting-a-container"
 import { imagePull } from "./image-pull"
 import { probesRestarts } from "./probes-restarts"
 import { oomKilled } from "./oom-killed"
+import { logsExecPortForward } from "./logs-exec-port-forward"
 import { mountingVolume } from "./mounting-volume"
 import { gpuDevicePlugin } from "./gpu-device-plugin"
 import { listAndWatch } from "./list-and-watch"
@@ -58,6 +59,7 @@ export const LESSONS: Lesson[] = [
   imagePull,
   probesRestarts,
   oomKilled,
+  logsExecPortForward,
   mountingVolume,
   gpuDevicePlugin,
   listAndWatch,

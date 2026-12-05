@@ -17,7 +17,7 @@ test("every lesson is written", () => {
     "pod-to-pod-same-node", "pod-to-pod-across-nodes", "pod-calls-service",
     "dns-in-cluster", "ingress-gateway", "network-policy", "cilium-ebpf", "service-mesh-istio",
     "starting-a-container", "image-pull", "probes-restarts",
-    "oom-killed", "mounting-volume", "gpu-device-plugin", "list-and-watch",
+    "oom-killed", "logs-exec-port-forward", "mounting-volume", "gpu-device-plugin", "list-and-watch",
     "the-scheduler", "pending-pod", "reconcile-loops", "node-goes-dark", "node-joins", "draining-a-node", "upgrading-the-cluster", "etcd-backup-restore",
     "graceful-shutdown", "autoscaling", "keda-scale-to-zero", "model-server-startup", "configmaps-secrets",
     "statefulset-storage", "jobs-cronjobs", "rbac-tokens", "pod-cloud-credentials", "vault-agent-injector", "cert-manager-tls", "kyverno-policies", "tenant-quotas", "falco-alerts",
@@ -238,5 +238,27 @@ describe("the cert-manager lesson", () => {
       expect(route, from).toContainEqual(actorById("cm.nginx")!.g)
     }
     expect(groundRoute("certmanager", "cm.ctrl", "cm.le")).not.toContainEqual(actorById("cm.lb")!.g)
+  })
+})
+
+describe("the logs, exec and port-forward lesson", () => {
+  const lesson = lessonById("logs-exec-port-forward")!
+
+  test("dives into node-2 and comes back out of it", () => {
+    const changes = lesson.steps.flatMap((step, i) => {
+      const next = lesson.steps[i + 1]
+      return next && next.view !== step.view ? [{ i, into: next.view === "streams" }] : []
+    })
+    expect(changes.some((c) => c.into) && changes.some((c) => !c.into)).toBe(true)
+    for (const { i, into } of changes) {
+      expect((into ? transitionAfter : surfaceAfter)(lesson, i)?.to, `after step ${i + 1}`).toBe("node2")
+    }
+  })
+
+  test("the API server reaches the Pod only through the kubelet and containerd, and the kubelet reads logs without them", () => {
+    const route = groundRoute("streams", "sx.api", "sx.web")
+    for (const id of ["sx.kubelet", "sx.cri"]) expect(route).toContainEqual(actorById(id)!.g)
+    expect(groundRoute("streams", "sx.kubelet", "sx.logs")).not.toContainEqual(actorById("sx.cri")!.g)
+    expect(groundRoute("streams", "sx.web", "sx.logs")).not.toContainEqual(actorById("sx.kubelet")!.g)
   })
 })
