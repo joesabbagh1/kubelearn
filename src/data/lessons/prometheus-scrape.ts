@@ -75,7 +75,7 @@ export const prometheusScrape: Lesson = {
           info: "PUT /api/v1/namespaces/monitoring/secrets/prometheus-k8s",
           res: { "web-sm": sm("port metrics · 30s"), "prom-config": config("prometheus.yaml.gz", "creating") },
           decoded: [
-            sec("ONE NEW SCRAPE JOB", [["job_name", JOB, true], ["kubernetes_sd_configs", "role: endpointslice · namespaces: [default]"], ["scrape_interval", "30s"], ["relabel_configs", "keep service label app=web · keep port name metrics · …"]]),
+            sec("ONE NEW SCRAPE JOB", [["job_name", JOB, true], ["kubernetes_sd_configs", "role: endpointslice · namespaces: [default]"], ["why endpointslice", "this Prometheus sets serviceDiscoveryRole: EndpointSlice · the operator's default is still Endpoints"], ["scrape_interval", "30s"], ["relabel_configs", "keep service label app=web · keep port name metrics · …"]]),
             sec("THE SECRET", [["data", "prometheus.yaml.gz · every job from every ServiceMonitor"], ["edited by hand?", "no · the operator would overwrite it on its next pass"]]),
           ],
           note: "Without the operator you'd write this scrape job yourself in prometheus.yml. The ServiceMonitor lets the team that owns web ship its scrape settings next to its Deployment.",
@@ -248,7 +248,7 @@ export const prometheusScrape: Lesson = {
           info: "POST http://alertmanager-main.monitoring:9093/api/v2/alerts",
           res: { "web-rule": rule("1 alert · firing") },
           decoded: [
-            sec("ALERT", [["labels", 'alertname="WebHighErrorRate" · severity="page" · namespace="default"'], ["startsAt", "10:40:00 · when it became pending"], ["state", "pending → firing", true]]),
+            sec("ALERT", [["labels", 'alertname="WebHighErrorRate" · severity="page" · namespace="default"'], ["startsAt", "10:45:00 · when it began firing · pending since 10:40"], ["state", "pending → firing", true]]),
             sec("ALERTMANAGER", [["groups by", "alertname, namespace"], ["waits", "group_wait 30s, for related alerts"], ["sends", "one message to #web-oncall · again every 4 h while firing"]]),
           ],
           note: "Prometheus keeps sending the alert while it fires, and Alertmanager treats each send as 'still true'. When the rule stops matching, Prometheus sends it once more as resolved.",
