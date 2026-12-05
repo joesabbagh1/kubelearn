@@ -125,7 +125,7 @@ export const signedImages: Lesson = {
           says: "You write down which images must be signed, and by whom.",
           info: "POST /apis/policies.kyverno.io/v1/imagevalidatingpolicies",
           decoded: [
-            sec("BODY · IMAGEVALIDATINGPOLICY", [["metadata.name", "signed-images"], ["spec.validationActions", "[Deny]", true], ["spec.matchConstraints", "CREATE, UPDATE · v1 pods"], ["spec.matchImageReferences", "glob: registry.example.com/shop/*", true]]),
+            sec("BODY · IMAGEVALIDATINGPOLICY", [["metadata.name", "signed-images"], ["spec.validationActions", "[Deny]", true], ["spec.matchConstraints", "CREATE, UPDATE · v1 pods"], ["spec.matchImageReferences", "glob: registry.example.com/shop/*", true], ["spec.validationConfigurations", "mutateDigest: true · verifyDigest: true · required: true"]]),
             sec("SPEC.ATTESTORS[0]", [["name", "release"], ["cosign.key.data", "-----BEGIN PUBLIC KEY----- MFkwEw…", true]]),
             sec("SPEC.VALIDATIONS[0]", [["expression", RULE, true], ["message", "image is not signed by the release pipeline"]]),
           ],
@@ -200,7 +200,7 @@ export const signedImages: Lesson = {
           info: "AdmissionReview response · allowed: true · patchType JSONPatch",
           decoded: [
             sec("PATCH", [["op", "replace"], ["path", "/spec/template/spec/containers/0/image"], ["value", `${IMAGE}:1.6.0@${DIGEST}`, true]]),
-            sec("WHY", [["after this", "the object names exact bytes, not a tag"], ["setting", "validationConfigurations.mutateDigest: true, the default"]]),
+            sec("WHY", [["after this", "the object names exact bytes, not a tag"], ["setting", "spec.validationConfigurations.mutateDigest: true"]]),
           ],
         }),
         ev({
