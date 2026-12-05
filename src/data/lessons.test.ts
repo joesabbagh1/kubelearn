@@ -20,7 +20,7 @@ test("every lesson is written", () => {
     "oom-killed", "mounting-volume", "gpu-device-plugin", "list-and-watch",
     "the-scheduler", "pending-pod", "stuck-namespace", "reconcile-loops", "node-goes-dark", "node-joins", "draining-a-node", "upgrading-the-cluster", "etcd-backup-restore",
     "graceful-shutdown", "autoscaling", "keda-scale-to-zero", "model-server-startup", "configmaps-secrets",
-    "statefulset-storage", "jobs-cronjobs", "rbac-tokens", "pod-cloud-credentials", "vault-agent-injector", "kyverno-policies", "tenant-quotas", "falco-alerts",
+    "statefulset-storage", "jobs-cronjobs", "rbac-tokens", "pod-cloud-credentials", "vault-agent-injector", "cert-manager-tls", "kyverno-policies", "tenant-quotas", "falco-alerts",
   ])
   expect(playable).toHaveLength(LESSONS.length)
 })
@@ -219,5 +219,43 @@ describe("the stuck-namespace lesson", () => {
   test("the namespace's own finalizer is removed only after the last finalizer inside it", () => {
     expect(at("sn18").at).toBeLessThan(at("sn20").at)
     expect(at("sn20").info).toContain("/finalize")
+  })
+})
+
+describe("the cert-manager lesson", () => {
+  const lesson = lessonById("cert-manager-tls")!
+
+  test("dives into node-1 and comes back out of it", () => {
+    const changes = lesson.steps.flatMap((step, i) => {
+      const next = lesson.steps[i + 1]
+      return next && next.view !== step.view ? [{ i, into: next.view === "certmanager" }] : []
+    })
+    expect(changes.some((c) => c.into) && changes.some((c) => !c.into)).toBe(true)
+    for (const { i, into } of changes) {
+      expect((into ? transitionAfter : surfaceAfter)(lesson, i)?.to, `after step ${i + 1}`).toBe("node1")
+    }
+  })
+
+  test("every card is created by an event that lands on an API server", () => {
+    const { events } = timeline(lesson)
+    const born = events.flatMap((e) => createdBy(lesson, e).map((id) => [id, e.path?.[1]]))
+    expect(Object.fromEntries(born)).toEqual({ "cm-issuer": "api", "shop-ing": "api", "cm-cert": "api", "cm-cr": "api", "cm-order": "api", "cm-challenge": "api", "cm-secret": "api" })
+  })
+
+  test("Let's Encrypt is told to look only after the self-check passed, and the solver is gone before the Secret is written", () => {
+    const { events } = timeline(lesson)
+    const at = (id: string) => events.findIndex((e) => e.id === id)
+    expect(at("cm20")).toBeLessThan(at("cm21"))
+    expect(at("cm26")).toBeLessThan(at("cm31"))
+    expect(podsAt(lesson, lesson.steps.findIndex((s) => s.title === "SIGNED")).node1).toHaveLength(3)
+  })
+
+  test("the self-check and the validation both come in through the load balancer and ingress-nginx", () => {
+    for (const from of ["cm.ctrl", "cm.le"]) {
+      const route = groundRoute("certmanager", from, "cm.solver")
+      expect(route, from).toContainEqual(actorById("cm.lb")!.g)
+      expect(route, from).toContainEqual(actorById("cm.nginx")!.g)
+    }
+    expect(groundRoute("certmanager", "cm.ctrl", "cm.le")).not.toContainEqual(actorById("cm.lb")!.g)
   })
 })
