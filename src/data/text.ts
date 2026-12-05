@@ -43,6 +43,7 @@ const PROPER: Record<string, string> = {
   GITHUB: "GitHub",
   GITOPS: "GitOps",
   GPUS: "GPUs",
+  HELM: "Helm",
   GRPC: "gRPC",
   "HTTP/2": "HTTP/2",
   IMAGEPULLBACKOFF: "ImagePullBackOff",

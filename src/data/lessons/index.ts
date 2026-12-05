@@ -3,6 +3,7 @@ import { deployAnApp } from "./deploy-an-app"
 import { requestFindsPod } from "./request-finds-pod"
 import { rollingUpdate } from "./rolling-update"
 import { argocdGitops } from "./argocd-gitops"
+import { helmInstall } from "./helm-install"
 import { podToPodSameNode } from "./pod-to-pod-same-node"
 import { podToPodAcrossNodes } from "./pod-to-pod-across-nodes"
 import { podCallsService } from "./pod-calls-service"
@@ -46,6 +47,7 @@ export const LESSONS: Lesson[] = [
   requestFindsPod,
   rollingUpdate,
   argocdGitops,
+  helmInstall,
   podToPodSameNode,
   podToPodAcrossNodes,
   podCallsService,
