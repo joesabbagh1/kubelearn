@@ -101,6 +101,9 @@ export type ResourceKind =
   | "certificaterequest"
   | "order"
   | "challenge"
+  | "rollout"
+  | "analysistemplate"
+  | "analysisrun"
 
 export interface Resource {
   kind: ResourceKind

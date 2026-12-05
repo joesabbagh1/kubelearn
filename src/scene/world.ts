@@ -747,7 +747,7 @@ const BADGE: Record<ResourceKind, string> = {
   deployment: "DEP", replicaset: "RS", service: "SVC", hpa: "HPA", statefulset: "STS",
   job: "JOB", cronjob: "CJ", configmap: "CM", secret: "SEC", ingress: "ING",
   pvc: "PVC", pv: "PV", daemonset: "DS", policy: "POL", policyreport: "REP", networkpolicy: "NP", csr: "CSR", pdb: "PDB", scaledobject: "SO", resourcequota: "RQ", limitrange: "LR", pod: "POD",
-  application: "APP", servicemonitor: "SM", prometheusrule: "RUL", namespace: "NS", database: "DB", issuer: "ISS", certificate: "CRT", certificaterequest: "CR", order: "ORD", challenge: "CHL",
+  application: "APP", rollout: "RO", analysistemplate: "AT", analysisrun: "AR", servicemonitor: "SM", prometheusrule: "RUL", namespace: "NS", database: "DB", issuer: "ISS", certificate: "CRT", certificaterequest: "CR", order: "ORD", challenge: "CHL",
 }
 
 const resource = (id: string, kind: ResourceKind, name: string, sub: string, about: string, g: Point, label?: Actor["label"]): Actor =>
@@ -774,6 +774,12 @@ const RESOURCES: Actor[] = [
   resource("web-rs2", "replicaset", "ReplicaSet …c9f6", "1 Pod", "The ReplicaSet for the new template hash. During a rollout it scales up while the old one scales down.", [-98, -12]),
   resource("web-rs3", "replicaset", "ReplicaSet …e7a1", "1 Pod", "A third template, and a third ReplicaSet. Its Pods never become Ready, so the rollout stops here and the previous ReplicaSet keeps its three.", [-78, -96]),
   // traffic: in front of the nodes
+  // Argo Rollouts: the Rollout that replaces web's Deployment, its canary Service and Ingress, and the analysis that gates it
+  resource("web-ro", "rollout", "Rollout web", "canary", "An Argo Rollouts custom resource: a Deployment's Pod template plus a list of canary steps. Its controller runs two ReplicaSets side by side and moves traffic between them.", [-66, -12]),
+  resource("web-at", "analysistemplate", "AnalysisTemplate success-rate", "Prometheus", "How to judge a canary: a Prometheus query, how often to run it, and what result counts as a pass.", [-4, -68], [0, -52, "middle"]),
+  resource("web-ar", "analysisrun", "AnalysisRun", "Running", "One run of the template, made by the Rollout's controller at an analysis step. Its measurements decide whether the Rollout goes on or aborts.", [28, -68]),
+  resource("web-canary-svc", "service", "Service web-canary", "canary", "The Service for the new version. The Rollout's controller points its selector at the canary ReplicaSet's Pods.", [36, 112]),
+  resource("shop-ing-canary", "ingress", "Ingress web-shop-canary", "weight 0", "Made by the Rollout's controller as a copy of Ingress shop, with ingress-nginx's canary annotations. Its weight is the share of requests sent to web-canary.", [4, 112]),
   resource("web-svc", "service", "Service web", "10.96.120.15:80", "A stable virtual IP and DNS name. Its EndpointSlices list the Pod IPs that currently answer.", [44, 56]),
   resource("shop-ing", "ingress", "Ingress shop", "shop.example.com", "Layer-7 routing rules: hosts and paths to Services, served by an ingress controller behind a load balancer.", [44, 84]),
   // everything else: a row behind node-2, one lesson at a time
@@ -1286,6 +1292,8 @@ export const RESOURCE_LINKS: [ActorId, ActorId][] = [
   ["worker-so", "worker-hpa"], ["worker-hpa", "worker-deploy"],
   ["team-deploy", "team-rs"], ["team-deploy", "team-rs2"],
   ["shop-ing", "web-svc"],
+  ["web-ro", "web-rs"], ["web-ro", "web-rs2"], ["web-ro", "web-rs3"], ["web-ro", "web-ar"], ["web-at", "web-ar"],
+  ["shop-ing-canary", "web-canary-svc"],
   ["backup-cj", "backup-job"], ["backup-cj", "nightly-job"],
   ["uploads-pvc", "uploads-pv"],
   ["cm-cert", "cm-cr"], ["cm-cr", "cm-order"], ["cm-order", "cm-challenge"], ["cm-cert", "cm-secret"],

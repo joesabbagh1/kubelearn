@@ -2,6 +2,7 @@ import type { Lesson } from "../types"
 import { deployAnApp } from "./deploy-an-app"
 import { requestFindsPod } from "./request-finds-pod"
 import { rollingUpdate } from "./rolling-update"
+import { canaryRollout } from "./canary-rollout"
 import { argocdGitops } from "./argocd-gitops"
 import { helmInstall } from "./helm-install"
 import { podToPodSameNode } from "./pod-to-pod-same-node"
@@ -50,6 +51,7 @@ export const LESSONS: Lesson[] = [
   deployAnApp,
   requestFindsPod,
   rollingUpdate,
+  canaryRollout,
   argocdGitops,
   helmInstall,
   podToPodSameNode,
