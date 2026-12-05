@@ -6,8 +6,9 @@ export type Category = "network" | "node" | "control" | "app" | "security"
  *  two Pods in a service mesh, with sidecars ("mesh") or without ("ambient"), the stops a
  *  write makes inside the API server ("admission"), a node as Falco watches it, node-2 with its
  *  GPU ("gpu"), node-1 as Argo CD's own Pods stand on it ("argocd"), a Pod with Vault's agent
- *  containers added to it ("vault"), and node-1 as cert-manager answers an ACME challenge on it ("certmanager"). */
-export type Level = "cluster" | "node1" | "node2" | "pod" | "mesh" | "ambient" | "admission" | "falco" | "gpu" | "argocd" | "vault" | "certmanager"
+ *  containers added to it ("vault"), node-1 as cert-manager answers an ACME challenge on it ("certmanager"),
+ *  and node-1 with the Prometheus stack on it ("prom"). */
+export type Level = "cluster" | "node1" | "node2" | "pod" | "mesh" | "ambient" | "admission" | "falco" | "gpu" | "argocd" | "vault" | "certmanager" | "prom"
 
 /** An actor id from src/scene/world.ts, such as "api", "node2" or "n2.kubelet". */
 export type ActorId = string
@@ -90,6 +91,8 @@ export type ResourceKind =
   | "limitrange"
   | "pod"
   | "application"
+  | "servicemonitor"
+  | "prometheusrule"
   | "issuer"
   | "certificate"
   | "certificaterequest"

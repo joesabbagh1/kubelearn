@@ -53,6 +53,7 @@ const GEOMETRY: Record<Level, { origin: Point; k: number }> = {
   vault: { origin: [500, 320], k: 0.78 },
   argocd: { origin: [500, 320], k: 0.78 },
   certmanager: { origin: [500, 320], k: 0.78 },
+  prom: { origin: [500, 320], k: 0.78 },
 }
 
 export const toScreen = (level: Level, [x, y]: Point): Point => {
@@ -627,6 +628,46 @@ const CERTMANAGER: Def[] = [
   },
 ]
 
+/** node-1 with the Prometheus stack on it: the operator that writes the config, the sidecar that reloads it,
+ *  the server that scrapes and stores, Alertmanager, and one of web's Pods as a target. */
+const PROM: Def[] = [
+  {
+    id: "pr.api", level: "prom", g: [-96, -44], foot: [14, 14], name: "API server", sub: "10.0.0.10:6443",
+    about: "The cluster's API server. The operator reads ServiceMonitors from it and writes Prometheus's config back into it; Prometheus watches it to find its targets.",
+    label: below(36), box: [-70, -60, 70, 60], art: memo(apiServer(S * 0.6)),
+  },
+  {
+    id: "pr.op", level: "prom", g: [-44, -44], foot: [23, 16], name: "prometheus-operator", sub: "turns custom resources into config",
+    about: "A controller. It watches ServiceMonitors and PrometheusRules and writes the plain Prometheus configuration they add up to into a Secret. It never scrapes anything itself.",
+    label: below(36), box: [-100, -50, 100, 60], art: memo(chip(S, 10, 7, 4, "operator")),
+  },
+  {
+    id: "pr.reload", level: "prom", g: [4, -44], foot: [21, 16], name: "config-reloader", sub: "sidecar in the Prometheus Pod",
+    about: "A small container beside Prometheus. It watches the mounted config, unpacks it when it changes, and tells Prometheus to reload.",
+    label: below(36), box: [-90, -50, 90, 60], art: memo(chip(S, 9, 7, 3, "reloader")),
+  },
+  {
+    id: "pr.am", level: "prom", g: [56, -44], foot: [21, 16], name: "Alertmanager", sub: "10.244.1.31:9093",
+    about: "Receives alerts from Prometheus, groups them, silences what it's told to, and sends notifications. Prometheus decides that something is wrong; Alertmanager decides who hears about it.",
+    label: below(36), box: [-90, -50, 90, 60], art: memo(chip(S, 9, 7, 3, "alertmanager")),
+  },
+  {
+    id: "pr.tsdb", level: "prom", g: [-44, 4], foot: [21, 16], name: "TSDB", sub: "/prometheus · a PVC",
+    about: "Prometheus's own database on a volume: the newest two hours in memory, with a write-ahead log on disk, and older data in two-hour blocks.",
+    label: below(36), box: [-90, -50, 90, 60], art: memo(chip(S, 9, 7, 3, "tsdb")),
+  },
+  {
+    id: "pr.prom", level: "prom", g: [4, 4], foot: [23, 18], name: "prometheus", sub: "10.244.1.30:9090",
+    about: "The Prometheus server. It finds targets through the API server, pulls their metrics every 30 seconds, stores them, answers PromQL, and evaluates alert rules.",
+    label: below(40), box: [-90, -60, 90, 60], art: memo(chip(S, 10, 8, 5, "prometheus", "hot")),
+  },
+  {
+    id: "pr.web", level: "prom", g: [56, 4], foot: [20, 20], name: "web-…-kq9tw", sub: "10.244.1.12 · /metrics on :8081",
+    about: "One of web's three Pods, the one on node-1. Its HTTP library keeps counters in memory and prints them as text whenever someone asks for /metrics.",
+    label: below(46), box: [-90, -70, 90, 75], art: memo(pod(S * 0.85)),
+  },
+]
+
 const place = (d: Def): Actor => ({ ...d, pos: toScreen(d.level, d.g) })
 
 export const ACTORS: Actor[] = [
@@ -642,13 +683,14 @@ export const ACTORS: Actor[] = [
   ...VAULT,
   ...ARGOCD,
   ...CERTMANAGER,
+  ...PROM,
 ].map(place)
 
 const BADGE: Record<ResourceKind, string> = {
   deployment: "DEP", replicaset: "RS", service: "SVC", hpa: "HPA", statefulset: "STS",
   job: "JOB", cronjob: "CJ", configmap: "CM", secret: "SEC", ingress: "ING",
   pvc: "PVC", pv: "PV", daemonset: "DS", policy: "POL", policyreport: "REP", networkpolicy: "NP", csr: "CSR", pdb: "PDB", scaledobject: "SO", resourcequota: "RQ", limitrange: "LR", pod: "POD",
-  application: "APP", issuer: "ISS", certificate: "CRT", certificaterequest: "CR", order: "ORD", challenge: "CHL",
+  application: "APP", servicemonitor: "SM", prometheusrule: "RUL", issuer: "ISS", certificate: "CRT", certificaterequest: "CR", order: "ORD", challenge: "CHL",
 }
 
 const resource = (id: string, kind: ResourceKind, name: string, sub: string, about: string, g: Point, label?: Actor["label"]): Actor =>
@@ -703,6 +745,10 @@ const RESOURCES: Actor[] = [
   resource("cm-order", "order", "Order tls-shop-1-34128…", "ACME order", "The ACME order behind one CertificateRequest: which names it covers, which proofs Let's Encrypt still wants, and where to send the CSR once they are done.", [28, -100], [0, -52, "middle"]),
   resource("cm-challenge", "challenge", "Challenge …-18983", "HTTP-01 · shop.example.com", "One proof for one name. cert-manager starts a solver for it, checks it can be reached, and tells Let's Encrypt to look.", [60, -100], [0, -52, "middle"]),
   resource("cm-secret", "secret", "Secret tls-shop", "kubernetes.io/tls", "The certificate chain and its private key, as tls.crt and tls.key. The Ingress names it, and ingress-nginx serves what is in it.", [-4, -100], [0, -52, "middle"]),
+  // the Prometheus stack's custom resources, and the config the operator makes from them
+  resource("web-sm", "servicemonitor", "ServiceMonitor web", "port metrics · 30s", "A Prometheus Operator custom resource: which Services' endpoints to scrape, on which port and path, and how often. The operator turns it into a scrape job.", [28, -68]),
+  resource("web-rule", "prometheusrule", "PrometheusRule web", "1 alert", "A Prometheus Operator custom resource holding alert rules: PromQL expressions that, when they stay true long enough, become alerts.", [-4, -68], [0, -52, "middle"]),
+  resource("prom-config", "secret", "Secret prometheus-k8s", "prometheus.yaml.gz", "The plain Prometheus configuration the operator generated, gzipped. The Prometheus Pod mounts it; nobody edits it by hand.", [60, -100], [0, -52, "middle"]),
   resource("search-pod", "pod", "Pod search", "Pending", "A Pod with no node: it exists only as a record in the API until the scheduler places it.", [28, -68]),
 ]
 
@@ -845,6 +891,16 @@ export const CABLES: Record<Level, Cable[]> = {
   ],
   // the ACME calls go straight out; anything fetching shop.example.com comes back in through the load balancer;
   // ingress-nginx's watch runs under the solver to the API server
+  // config comes in over the top from the API server; targets are found through the API server under the TSDB
+  prom: [
+    cable("pr.api", "pr.op", [-96, -44], [-44, -44]),
+    cable("pr.api", "pr.reload", [-96, -44], [-96, -66], [4, -66], [4, -44]),
+    cable("pr.reload", "pr.prom", [4, -44], [4, 4]),
+    cable("pr.prom", "pr.tsdb", [4, 4], [-44, 4]),
+    cable("pr.prom", "pr.web", [4, 4], [56, 4]),
+    cable("pr.prom", "pr.am", [4, 4], [30, 4], [30, -44], [56, -44]),
+    cable("pr.prom", "pr.api", [4, 4], [4, 24], [-96, 24], [-96, -44]),
+  ],
   certmanager: [
     cable("cm.ctrl", "cm.api", [-44, -44], [-96, -44]),
     cable("cm.ctrl", "cm.le", [-44, -44], [-44, -56], [56, -56]),
@@ -870,6 +926,7 @@ export const JOINTS: Record<Level, Point[]> = {
   vault: [],
   argocd: [],
   certmanager: [[40, 4]],
+  prom: [[30, 4]],
 }
 
 /** The plate each level stands on, in ground units, and what is written on it (one line per \\n). */
@@ -886,6 +943,7 @@ export const FLOORS: Record<Level, { x0: number; x1: number; y0: number; y1: num
   vault: { x0: -102, x1: 46, y0: -60, y1: 22, text: "node-2 · 10.0.1.12", at: [-60, 19.6] },
   argocd: { x0: -74, x1: 38, y0: -70, y1: 34, text: "node-1 · 10.0.1.11", at: [4, 30.4] },
   certmanager: { x0: -72, x1: 28, y0: -66, y1: 44, text: "node-1 · 10.0.1.11", at: [-70, 40.4] },
+  prom: { x0: -72, x1: 80, y0: -60, y1: 42, text: "node-1 · 10.0.1.11", at: [-70, 38.4] },
 }
 
 export type Floor = (typeof FLOORS)[Level]
@@ -1197,6 +1255,7 @@ export const LEVEL_NAME: Record<Level, string> = {
   vault: "Pod web-…-x2kqp, with the Vault agent",
   argocd: "node-1, with Argo CD",
   certmanager: "node-1, with cert-manager",
+  prom: "node-1, with Prometheus",
 }
 
 /** The chain of levels above and including this one, for the breadcrumb. */

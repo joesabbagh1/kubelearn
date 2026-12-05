@@ -202,7 +202,7 @@ export const gracefulShutdown: Lesson = {
       ["USED", "≈ 7 s of the 30 s budget, in this run"],
       ["PRESTOP", "time to propagate, not confirmation"],
       ["WITHOUT PRESTOP", "1 request reset · saved by a retry"],
-      ["NEXT", "Autoscaling"],
+      ["NEXT", "Metrics with Prometheus"],
     ],
   },
 }
