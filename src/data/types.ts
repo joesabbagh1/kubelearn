@@ -91,6 +91,8 @@ export type ResourceKind =
   | "limitrange"
   | "pod"
   | "application"
+  | "namespace"
+  | "database"
   | "issuer"
   | "certificate"
   | "certificaterequest"
