@@ -20,6 +20,7 @@ import { gpuDevicePlugin } from "./gpu-device-plugin"
 import { listAndWatch } from "./list-and-watch"
 import { theScheduler } from "./the-scheduler"
 import { pendingPod } from "./pending-pod"
+import { stuckNamespace } from "./stuck-namespace"
 import { reconcileLoops } from "./reconcile-loops"
 import { nodeGoesDark } from "./node-goes-dark"
 import { nodeJoins } from "./node-joins"
@@ -63,6 +64,7 @@ export const LESSONS: Lesson[] = [
   listAndWatch,
   theScheduler,
   pendingPod,
+  stuckNamespace,
   reconcileLoops,
   nodeGoesDark,
   nodeJoins,
