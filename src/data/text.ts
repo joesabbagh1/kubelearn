@@ -52,6 +52,7 @@ const PROPER: Record<string, string> = {
   "HTTP/2": "HTTP/2",
   IMAGEPULLBACKOFF: "ImagePullBackOff",
   INGRESS: "Ingress",
+  INITCONTAINERS: "initContainers",
   "INGRESS-NGINX": "ingress-nginx",
   "INGRESS-SHIM": "ingress-shim",
   IPS: "IPs",

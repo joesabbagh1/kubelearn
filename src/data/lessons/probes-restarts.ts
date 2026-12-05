@@ -198,7 +198,7 @@ export const probesRestarts: Lesson = {
     facts: [
       ["BACKOFF", "10 s → 300 s cap · resets after 10 min up"],
       ["PROBES", "readiness = traffic · liveness = restart"],
-      ["NEXT", "OOMKilled"],
+      ["NEXT", "Init containers and sidecars"],
     ],
   },
 }
