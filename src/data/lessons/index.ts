@@ -32,6 +32,7 @@ import { nodeJoins } from "./node-joins"
 import { drainingANode } from "./draining-a-node"
 import { upgradingTheCluster } from "./upgrading-the-cluster"
 import { etcdBackupRestore } from "./etcd-backup-restore"
+import { howGkeWorks } from "./how-gke-works"
 import { gracefulShutdown } from "./graceful-shutdown"
 import { prometheusScrape } from "./prometheus-scrape"
 import { autoscaling } from "./autoscaling"
@@ -83,6 +84,7 @@ export const LESSONS: Lesson[] = [
   drainingANode,
   upgradingTheCluster,
   etcdBackupRestore,
+  howGkeWorks,
   gracefulShutdown,
   prometheusScrape,
   autoscaling,

@@ -18,7 +18,7 @@ test("every lesson is written", () => {
     "dns-in-cluster", "loadbalancer-service", "ingress-gateway", "network-policy", "cilium-ebpf", "service-mesh-istio",
     "starting-a-container", "image-pull", "probes-restarts", "init-sidecars",
     "oom-killed", "logs-exec-port-forward", "mounting-volume", "gpu-device-plugin", "list-and-watch",
-    "the-scheduler", "pending-pod", "stuck-namespace", "reconcile-loops", "node-goes-dark", "node-joins", "draining-a-node", "upgrading-the-cluster", "etcd-backup-restore",
+    "the-scheduler", "pending-pod", "stuck-namespace", "reconcile-loops", "node-goes-dark", "node-joins", "draining-a-node", "upgrading-the-cluster", "etcd-backup-restore", "how-gke-works",
     "graceful-shutdown", "prometheus-scrape", "autoscaling", "keda-scale-to-zero", "model-server-startup", "configmaps-secrets",
     "statefulset-storage", "jobs-cronjobs", "rbac-tokens", "pod-cloud-credentials", "vault-agent-injector", "cert-manager-tls", "kyverno-policies", "signed-images", "tenant-quotas", "falco-alerts",
   ])

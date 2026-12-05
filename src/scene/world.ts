@@ -189,6 +189,16 @@ const CLUSTER: Def[] = [
     about: "The cloud provider's API: Auto Scaling groups and EC2. It makes and removes the machines; it knows nothing about Pods.",
     label: below(42), box: [-80, -60, 80, 80], art: memo(rack(S * 0.85, "AWS")),
   },
+  {
+    id: "gke", level: "cluster", g: [-40, 50], foot: [18, 18], name: "GKE API", sub: "container.googleapis.com",
+    about: "Google Kubernetes Engine's own API, outside the cluster. It creates and runs the control plane in a project Google owns, and asks Compute Engine for the nodes.",
+    label: below(42), box: [-90, -60, 90, 80], art: memo(rack(S * 0.85, "GKE")),
+  },
+  {
+    id: "gce", level: "cluster", g: [84, -62], foot: [18, 18], name: "Compute Engine", sub: "compute.googleapis.com",
+    about: "Google Cloud's API for VMs, instance groups, load balancers and firewall rules. Every node is one of its VMs; it knows nothing about Pods.",
+    label: below(42), box: [-90, -60, 90, 80], art: memo(rack(S * 0.85, "GCE")),
+  },
 ]
 
 interface NodeInfo {
@@ -913,6 +923,8 @@ export const CABLES: Record<Level, Cable[]> = {
     cable("api", "node3", [0, 0], [23, 0], [23, -62], [36, -62]),
     cable("node2", "node3", [36, -26], [36, -62]),
     cable("cloud", "node3", [84, -62], [36, -62]),
+    cable("gce", "node3", [84, -62], [36, -62]),
+    cable("gke", "you", [-40, 50], [0, 50]),
     cable("sts", "oidc", [96, -28], [96, -70], [78, -70]),
     cable("charts", "you", [-40, 50], [0, 50]),
     cable("letsencrypt", "node1", [96, -40], [54, -40], [54, 10], [36, 10]),
