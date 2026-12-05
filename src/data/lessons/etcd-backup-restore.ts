@@ -303,7 +303,7 @@ export const etcdBackupRestore: Lesson = {
       ["SNAPSHOT", "etcdctl snapshot save · copied off the node"],
       ["RESTORE", "etcdutl · --bump-revision · --mark-compacted"],
       ["AFTERWARDS", "410 Gone · relist · restart the control plane"],
-      ["NEXT", "Graceful shutdown"],
+      ["NEXT", "How GKE works"],
     ],
   },
 }
