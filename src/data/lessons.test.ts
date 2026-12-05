@@ -19,7 +19,7 @@ test("every lesson is written", () => {
     "starting-a-container", "image-pull", "probes-restarts",
     "oom-killed", "logs-exec-port-forward", "mounting-volume", "gpu-device-plugin", "list-and-watch",
     "the-scheduler", "pending-pod", "stuck-namespace", "reconcile-loops", "node-goes-dark", "node-joins", "draining-a-node", "upgrading-the-cluster", "etcd-backup-restore",
-    "graceful-shutdown", "autoscaling", "keda-scale-to-zero", "model-server-startup", "configmaps-secrets",
+    "graceful-shutdown", "prometheus-scrape", "autoscaling", "keda-scale-to-zero", "model-server-startup", "configmaps-secrets",
     "statefulset-storage", "jobs-cronjobs", "rbac-tokens", "pod-cloud-credentials", "vault-agent-injector", "cert-manager-tls", "kyverno-policies", "tenant-quotas", "falco-alerts",
   ])
   expect(playable).toHaveLength(LESSONS.length)
@@ -257,6 +257,34 @@ describe("the cert-manager lesson", () => {
       expect(route, from).toContainEqual(actorById("cm.nginx")!.g)
     }
     expect(groundRoute("certmanager", "cm.ctrl", "cm.le")).not.toContainEqual(actorById("cm.lb")!.g)
+  })
+})
+
+describe("the Prometheus lesson", () => {
+  const lesson = lessonById("prometheus-scrape")!
+  const { events } = timeline(lesson)
+
+  test("dives into node-1 and comes back out of it", () => {
+    const changes = lesson.steps.flatMap((step, i) => {
+      const next = lesson.steps[i + 1]
+      return next && next.view !== step.view ? [{ i, into: next.view === "prom" }] : []
+    })
+    expect(changes.some((c) => c.into) && changes.some((c) => !c.into)).toBe(true)
+    for (const { i, into } of changes) {
+      expect((into ? transitionAfter : surfaceAfter)(lesson, i)?.to, `after step ${i + 1}`).toBe("node1")
+    }
+  })
+
+  test("Prometheus scrapes Pods straight, never through the Service, and finds them through the API server", () => {
+    const scrapes = events.filter((e) => e.src === "prometheus" && e.info.includes("/metrics"))
+    expect(scrapes.length).toBeGreaterThan(0)
+    for (const e of scrapes) expect(e.info).not.toContain("10.96.")
+    expect(groundRoute("prom", "pr.prom", "pr.api")).not.toContainEqual(actorById("pr.reload")!.g)
+  })
+
+  test("every card is created by an event that lands on the API server", () => {
+    const born = events.flatMap((e) => createdBy(lesson, e).map((id) => [id, e.path?.[1]]))
+    expect(Object.fromEntries(born)).toEqual({ "web-sm": "api", "prom-config": "api", "web-rule": "api" })
   })
 })
 

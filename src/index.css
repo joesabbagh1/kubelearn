@@ -207,6 +207,8 @@ kbd, .kbd { font-size: 11px; font-weight: 500; padding: 0 5px; border: 1px solid
 :root[data-theme="light"] .res.kind-hpa { --rk: #a21caf; }
 .res.kind-application { --rk: #fb923c; }
 :root[data-theme="light"] .res.kind-application { --rk: #c2410c; }
+.res.kind-servicemonitor { --rk: var(--l-net); }
+.res.kind-prometheusrule { --rk: var(--l-drop); }
 .res.kind-namespace { --rk: var(--l-api); }
 .res.kind-database { --rk: var(--l-drop); }
 .res.kind-issuer, .res.kind-certificaterequest { --rk: var(--l-control); }

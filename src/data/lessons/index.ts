@@ -30,6 +30,7 @@ import { drainingANode } from "./draining-a-node"
 import { upgradingTheCluster } from "./upgrading-the-cluster"
 import { etcdBackupRestore } from "./etcd-backup-restore"
 import { gracefulShutdown } from "./graceful-shutdown"
+import { prometheusScrape } from "./prometheus-scrape"
 import { autoscaling } from "./autoscaling"
 import { kedaScaleToZero } from "./keda-scale-to-zero"
 import { modelServerStartup } from "./model-server-startup"
@@ -76,6 +77,7 @@ export const LESSONS: Lesson[] = [
   upgradingTheCluster,
   etcdBackupRestore,
   gracefulShutdown,
+  prometheusScrape,
   autoscaling,
   kedaScaleToZero,
   modelServerStartup,
