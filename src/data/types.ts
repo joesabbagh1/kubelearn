@@ -8,8 +8,9 @@ export type Category = "network" | "node" | "control" | "app" | "security"
  *  GPU ("gpu"), node-1 as Argo CD's own Pods stand on it ("argocd"), a Pod with Vault's agent
  *  containers added to it ("vault"), node-1 as cert-manager answers an ACME challenge on it ("certmanager"),
  *  node-2 as kubectl's logs, exec and port-forward streams reach it ("streams"),
- *  and node-1 with the Prometheus stack on it ("prom"). */
-export type Level = "cluster" | "node1" | "node2" | "pod" | "mesh" | "ambient" | "admission" | "falco" | "gpu" | "argocd" | "vault" | "certmanager" | "streams" | "prom"
+ *  node-1 with the Prometheus stack on it ("prom"),
+ *  and node-2 as one Pod's containers start in order ("initpod"). */
+export type Level = "cluster" | "node1" | "node2" | "pod" | "mesh" | "ambient" | "admission" | "falco" | "gpu" | "argocd" | "vault" | "certmanager" | "streams" | "prom" | "initpod"
 
 /** An actor id from src/scene/world.ts, such as "api", "node2" or "n2.kubelet". */
 export type ActorId = string

@@ -16,6 +16,7 @@ import { serviceMeshIstio } from "./service-mesh-istio"
 import { startingAContainer } from "./starting-a-container"
 import { imagePull } from "./image-pull"
 import { probesRestarts } from "./probes-restarts"
+import { initSidecars } from "./init-sidecars"
 import { oomKilled } from "./oom-killed"
 import { logsExecPortForward } from "./logs-exec-port-forward"
 import { mountingVolume } from "./mounting-volume"
@@ -65,6 +66,7 @@ export const LESSONS: Lesson[] = [
   startingAContainer,
   imagePull,
   probesRestarts,
+  initSidecars,
   oomKilled,
   logsExecPortForward,
   mountingVolume,

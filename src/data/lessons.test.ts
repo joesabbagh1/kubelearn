@@ -16,7 +16,7 @@ test("every lesson is written", () => {
     "deploy-an-app", "request-finds-pod", "rolling-update", "canary-rollout", "argocd-gitops", "helm-install",
     "pod-to-pod-same-node", "pod-to-pod-across-nodes", "pod-calls-service",
     "dns-in-cluster", "ingress-gateway", "network-policy", "cilium-ebpf", "service-mesh-istio",
-    "starting-a-container", "image-pull", "probes-restarts",
+    "starting-a-container", "image-pull", "probes-restarts", "init-sidecars",
     "oom-killed", "logs-exec-port-forward", "mounting-volume", "gpu-device-plugin", "list-and-watch",
     "the-scheduler", "pending-pod", "stuck-namespace", "reconcile-loops", "node-goes-dark", "node-joins", "draining-a-node", "upgrading-the-cluster", "etcd-backup-restore",
     "graceful-shutdown", "prometheus-scrape", "autoscaling", "keda-scale-to-zero", "model-server-startup", "configmaps-secrets",
@@ -388,5 +388,29 @@ describe("the canary rollout lesson", () => {
     expect(Object.fromEntries(born)).toEqual({
       "web-ro": "api", "web-canary-svc": "api", "web-at": "api", "web-rs": "api", "shop-ing-canary": "api", "web-rs2": "api", "web-ar": "api", "web-rs3": "api",
     })
+  })
+})
+
+describe("the init containers and sidecars lesson", () => {
+  const lesson = lessonById("init-sidecars")!
+  const { events } = timeline(lesson)
+  const at = (id: string) => events.findIndex((e) => e.id === id)
+  const started = (actor: string) => events.findIndex((e) => e.path?.[0] === "ip.cri" && e.path?.[1] === actor)
+
+  test("dives into node-2 after the Pod is scheduled", () => {
+    const into = lesson.steps.findIndex((s) => s.view === "initpod")
+    expect(into).toBeGreaterThan(0)
+    expect(transitionAfter(lesson, into - 1)?.to).toBe("node2")
+  })
+
+  test("containers start in order: each init container after the last exits, the sidecar before the app", () => {
+    expect(started("ip.wait")).toBeLessThan(at("is9"))
+    expect(at("is9")).toBeLessThan(started("ip.migrate"))
+    expect(at("is15")).toBeLessThan(started("ip.side"))
+    expect(started("ip.side")).toBeLessThan(started("ip.web"))
+  })
+
+  test("on shutdown the app is stopped before its sidecar", () => {
+    expect(at("is26")).toBeLessThan(at("is28"))
   })
 })

@@ -54,6 +54,7 @@ const GEOMETRY: Record<Level, { origin: Point; k: number }> = {
   argocd: { origin: [500, 320], k: 0.78 },
   certmanager: { origin: [500, 320], k: 0.78 },
   prom: { origin: [500, 320], k: 0.78 },
+  initpod: { origin: [500, 320], k: 0.78 },
   streams: { origin: [500, 320], k: 0.78 },
 }
 
@@ -724,6 +725,56 @@ const STREAMS: Def[] = [
   },
 ]
 
+/** node-2 as one Pod starts: the kubelet and containerd above it, its containers in the order they start,
+ *  the volume two of them share, and the database the init containers wait for. */
+const INITPOD: Def[] = [
+  {
+    id: "ip.api", level: "initpod", g: [-110, -44], foot: [14, 14], name: "API server", sub: "10.0.0.10:6443",
+    about: "The cluster's API server. The kubelet reports each container's state to it, which is what kubectl get pod shows.",
+    label: below(36), box: [-70, -60, 70, 60], art: memo(apiServer(S * 0.6)),
+  },
+  {
+    id: "ip.kubelet", level: "initpod", g: [-58, -44], foot: [21, 16], name: "kubelet", sub: "node-2",
+    about: "The node agent. It decides what starts when: init containers one by one, each after the last has finished, then sidecars and the app.",
+    label: below(36), box: [-80, -50, 80, 60], art: memo(chip(S, 9, 7, 3, "kubelet", "hot")),
+  },
+  {
+    id: "ip.cri", level: "initpod", g: [-6, -44], foot: [25, 16], name: "containerd", sub: "CRI",
+    about: "The container runtime. It creates and starts each container when the kubelet asks, and tells the kubelet when one exits.",
+    label: below(36), box: [-90, -50, 90, 60], art: memo(chip(S, 11, 7, 3, "containerd")),
+  },
+  {
+    id: "ip.wait", level: "initpod", g: [-72, 2], foot: [21, 16], name: "wait-for-db", sub: "init 1 · runs once",
+    about: "The first init container: a loop that tries the database's port until it answers, then exits 0.",
+    label: below(36), box: [-80, -50, 80, 60], art: memo(chip(S, 9, 7, 3, "init 1")),
+  },
+  {
+    id: "ip.migrate", level: "initpod", g: [-30, 2], foot: [21, 16], name: "migrate", sub: "init 2 · runs once",
+    about: "The second init container: it applies the database schema changes the new version needs, then exits 0.",
+    label: below(36), box: [-80, -50, 80, 60], art: memo(chip(S, 9, 7, 3, "init 2")),
+  },
+  {
+    id: "ip.side", level: "initpod", g: [12, 2], foot: [23, 16], name: "log-shipper", sub: "init 3 · sidecar, stays",
+    about: "A native sidecar: declared with the init containers, with restartPolicy: Always. It starts before the app and keeps running beside it, reading the app's log files and sending them on.",
+    label: below(36), box: [-100, -50, 100, 60], art: memo(chip(S, 10, 7, 4, "sidecar")),
+  },
+  {
+    id: "ip.web", level: "initpod", g: [54, 2], foot: [21, 16], name: "orders", sub: "the app",
+    about: "The app itself. It starts only when every init container has finished and the sidecar has started.",
+    label: below(36), box: [-80, -50, 80, 60], art: memo(chip(S, 9, 7, 5, "orders", "hot")),
+  },
+  {
+    id: "ip.logs", level: "initpod", g: [33, 32], foot: [19, 13], name: "/var/log/app", sub: "emptyDir · shared",
+    about: "A volume that lives as long as the Pod. The app writes its log file here; the sidecar mounts the same volume and reads it.",
+    label: below(30), box: [-90, -40, 90, 55], art: memo(chip(S, 8, 6, 2, "logs")),
+  },
+  {
+    id: "ip.db", level: "initpod", g: [-51, 66], foot: [18, 18], name: "Service db", sub: "10.96.40.12:5432 · Postgres",
+    about: "The database the app needs, behind a Service. The init containers wait for it and change its schema before the app may start.",
+    label: below(42), box: [-90, -60, 90, 80], art: memo(rack(S * 0.8, "DB")),
+  },
+]
+
 const place = (d: Def): Actor => ({ ...d, pos: toScreen(d.level, d.g) })
 
 export const ACTORS: Actor[] = [
@@ -740,6 +791,7 @@ export const ACTORS: Actor[] = [
   ...ARGOCD,
   ...CERTMANAGER,
   ...PROM,
+  ...INITPOD,
   ...STREAMS,
 ].map(place)
 
@@ -965,6 +1017,19 @@ export const CABLES: Record<Level, Cable[]> = {
   ],
   // the ACME calls go straight out; anything fetching shop.example.com comes back in through the load balancer;
   // config comes in over the top from the API server; targets are found through the API server under the TSDB
+  // containerd starts every container over one bus; the init containers reach the database under the Pod
+  initpod: [
+    cable("ip.api", "ip.kubelet", [-110, -44], [-58, -44]),
+    cable("ip.kubelet", "ip.cri", [-58, -44], [-6, -44]),
+    cable("ip.cri", "ip.wait", [-6, -44], [-6, -22], [-72, -22], [-72, 2]),
+    cable("ip.cri", "ip.migrate", [-6, -44], [-6, -22], [-30, -22], [-30, 2]),
+    cable("ip.cri", "ip.side", [-6, -44], [-6, -22], [12, -22], [12, 2]),
+    cable("ip.cri", "ip.web", [-6, -44], [-6, -22], [54, -22], [54, 2]),
+    cable("ip.side", "ip.logs", [12, 2], [12, 32], [33, 32]),
+    cable("ip.web", "ip.logs", [54, 2], [54, 32], [33, 32]),
+    cable("ip.wait", "ip.db", [-72, 2], [-72, 48], [-51, 48], [-51, 66]),
+    cable("ip.migrate", "ip.db", [-30, 2], [-30, 48], [-51, 48], [-51, 66]),
+  ],
   prom: [
     cable("pr.api", "pr.op", [-96, -44], [-44, -44]),
     cable("pr.api", "pr.reload", [-96, -44], [-96, -66], [4, -66], [4, -44]),
@@ -1009,6 +1074,7 @@ export const JOINTS: Record<Level, Point[]> = {
   argocd: [],
   certmanager: [[40, 4]],
   prom: [[30, 4]],
+  initpod: [[-6, -22], [-30, -22], [12, -22], [-51, 48]],
   streams: [],
 }
 
@@ -1026,6 +1092,7 @@ export const FLOORS: Record<Level, { x0: number; x1: number; y0: number; y1: num
   vault: { x0: -102, x1: 46, y0: -60, y1: 22, text: "node-2 · 10.0.1.12", at: [-60, 19.6] },
   argocd: { x0: -74, x1: 38, y0: -70, y1: 34, text: "node-1 · 10.0.1.11", at: [4, 30.4] },
   certmanager: { x0: -72, x1: 28, y0: -66, y1: 44, text: "node-1 · 10.0.1.11", at: [-70, 40.4] },
+  initpod: { x0: -124, x1: 80, y0: -60, y1: 86, text: "node-2 · 10.0.1.12", at: [-122, 82.4] },
   prom: { x0: -72, x1: 80, y0: -60, y1: 42, text: "node-1 · 10.0.1.11", at: [-70, 38.4] },
   streams: { x0: -72, x1: 78, y0: -62, y1: 28, text: "node-2 · 10.0.1.12", at: [-70, 24.4] },
 }
@@ -1045,6 +1112,13 @@ export interface Group {
 }
 
 export const GROUPS: Group[] = [
+  {
+    id: "ip.pod", level: "initpod", name: "Pod orders-…-r7k2m",
+    about: "One Pod, four containers. Two run once and exit, one starts early and stays, and the app starts last. They share the Pod's network and its volumes.",
+    members: ["ip.wait", "ip.migrate", "ip.side", "ip.web", "ip.logs"],
+    hub: "ip.side",
+    floor: { x0: -88, x1: 70, y0: -12, y1: 42, text: "Pod orders-…-r7k2m", at: [-86, 39.6] },
+  },
   {
     id: "gp.hw", level: "gpu", name: "Kernel and hardware",
     about: "The driver in node-2's kernel and the card it drives. Every container on the node shares this one kernel, so the driver is installed once, on the node.",
@@ -1342,6 +1416,7 @@ export const LEVEL_NAME: Record<Level, string> = {
   argocd: "node-1, with Argo CD",
   certmanager: "node-1, with cert-manager",
   prom: "node-1, with Prometheus",
+  initpod: "node-2, a Pod starting in order",
   streams: "node-2, streaming to kubectl",
 }
 
