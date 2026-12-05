@@ -20,7 +20,7 @@ test("every lesson is written", () => {
     "oom-killed", "mounting-volume", "gpu-device-plugin", "list-and-watch",
     "the-scheduler", "pending-pod", "reconcile-loops", "node-goes-dark", "node-joins", "draining-a-node", "upgrading-the-cluster", "etcd-backup-restore",
     "graceful-shutdown", "autoscaling", "keda-scale-to-zero", "model-server-startup", "configmaps-secrets",
-    "statefulset-storage", "jobs-cronjobs", "rbac-tokens", "pod-cloud-credentials", "vault-agent-injector", "cert-manager-tls", "kyverno-policies", "tenant-quotas", "falco-alerts",
+    "statefulset-storage", "jobs-cronjobs", "rbac-tokens", "pod-cloud-credentials", "vault-agent-injector", "cert-manager-tls", "kyverno-policies", "signed-images", "tenant-quotas", "falco-alerts",
   ])
   expect(playable).toHaveLength(LESSONS.length)
 })
@@ -238,5 +238,44 @@ describe("the cert-manager lesson", () => {
       expect(route, from).toContainEqual(actorById("cm.nginx")!.g)
     }
     expect(groundRoute("certmanager", "cm.ctrl", "cm.le")).not.toContainEqual(actorById("cm.lb")!.g)
+  })
+})
+
+describe("the signed-images lesson", () => {
+  const lesson = lessonById("signed-images")!
+  const { events } = timeline(lesson)
+
+  test("dives into the API server and comes back out of it", () => {
+    const changes = lesson.steps.flatMap((step, i) => {
+      const next = lesson.steps[i + 1]
+      return next && next.view !== step.view ? [{ i, into: next.view === "admission" }] : []
+    })
+    expect(changes.some((c) => c.into) && changes.some((c) => !c.into)).toBe(true)
+    for (const { i, into } of changes) {
+      expect((into ? transitionAfter : surfaceAfter)(lesson, i)?.to, `after step ${i + 1}`).toBe("api")
+    }
+  })
+
+  test("the tag is pinned to a digest before the signature is checked, and nodes pull by digest", () => {
+    const pin = events.findIndex((e) => e.title === "PIN IT")
+    const check = events.findIndex((e) => e.title === "FETCH THE SIGNATURE")
+    expect(pin).toBeGreaterThan(-1)
+    expect(pin).toBeLessThan(check)
+    expect(events[pin].path).toEqual(["g.kyverno", "g.mutate"])
+    expect(events[check - 1].path).toEqual(["g.validate", "g.kyverno"])
+    const pulls = events.filter((e) => e.src.startsWith("containerd"))
+    expect(pulls.length).toBeGreaterThan(0)
+    for (const e of pulls) expect(e.info).toMatch(/manifests\/sha256:/)
+  })
+
+  test("the registry is reached straight from Kyverno, not through the API server", () => {
+    expect(groundRoute("admission", "g.kyverno", "g.registry")).not.toContainEqual(actorById("g.validate")!.g)
+    expect(groundRoute("cluster", "node1", "registry")).not.toContainEqual(actorById("api")!.g)
+    expect(groundRoute("cluster", "ci", "registry")).toEqual([[84, 34], [84, -8]])
+  })
+
+  test("every card is created by an event that lands on the API server", () => {
+    const born = events.flatMap((e) => createdBy(lesson, e).map((id) => [id, e.path?.[1]]))
+    expect(Object.fromEntries(born)).toEqual({ "sig-ivpol": "api", "web-rs2": "api" })
   })
 })

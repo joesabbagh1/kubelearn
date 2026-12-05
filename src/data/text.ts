@@ -1,5 +1,5 @@
 const UPPER = new Set([
-  "ACK", "ACME", "API", "ARP", "AWS", "BPF", "CA", "CD", "CDI", "CEL", "CIDR", "CNI", "CPU", "CRI", "CSR", "CUDA", "DRA", "DNAT", "DNS", "EDS", "FDB", "GET", "GIT", "GPU", "HBONE", "HPA", "HTTP", "IAM", "ID", "IP", "IPAM", "JWT", "KV",
+  "ACK", "ACME", "API", "ARP", "AWS", "BPF", "CA", "CD", "CDI", "CEL", "CI", "CIDR", "CNI", "CPU", "CRI", "CSR", "CUDA", "DRA", "DNAT", "DNS", "EDS", "FDB", "GET", "GIT", "GPU", "HBONE", "HPA", "HTTP", "IAM", "ID", "IP", "IPAM", "JWT", "KV",
   "L4", "MAC", "MIG", "MTU", "NVIDIA", "NVML", "OCI", "OIDC", "PCI", "RSA", "SPIFFE", "NAT", "NXDOMAIN", "OK", "OOM", "PDB", "PID", "PV", "PVC", "RBAC", "RV", "S3", "SIGTERM", "SNAT", "SNI", "STS", "SYN", "TCP", "TLS",
   "TTL", "UDP", "URL", "VIP", "VM", "VRAM", "VTEP", "VXLAN",
 ])
@@ -57,6 +57,10 @@ const PROPER: Record<string, string> = {
   KEDA: "KEDA",
   KUSTOMIZE: "Kustomize",
   KYVERNO: "Kyverno",
+  REKOR: "Rekor",
+  FULCIO: "Fulcio",
+  SIGSTORE: "Sigstore",
+  COSIGN: "cosign",
   LET: "Let",
   LIMITRANGE: "LimitRange",
   LIMITRANGER: "LimitRanger",
