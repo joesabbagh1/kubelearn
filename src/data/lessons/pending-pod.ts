@@ -317,7 +317,7 @@ export const pendingPod: Lesson = {
       ["DIDN'T MATCH SELECTOR", "fix the label or the selector"],
       ["WERE UNSCHEDULABLE", "cordoned · kubectl uncordon"],
       ["UNBOUND IMMEDIATE PVC", "the claim has no volume yet"],
-      ["NEXT", "Reconcile loops"],
+      ["NEXT", "Why is my namespace stuck?"],
     ],
   },
 }

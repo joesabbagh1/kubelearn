@@ -53,6 +53,7 @@ const GEOMETRY: Record<Level, { origin: Point; k: number }> = {
   vault: { origin: [500, 320], k: 0.78 },
   argocd: { origin: [500, 320], k: 0.78 },
   certmanager: { origin: [500, 320], k: 0.78 },
+  streams: { origin: [500, 320], k: 0.78 },
 }
 
 export const toScreen = (level: Level, [x, y]: Point): Point => {
@@ -632,6 +633,36 @@ const CERTMANAGER: Def[] = [
   },
 ]
 
+/** node-2 as kubectl logs, exec and port-forward reach it: the kubelet's port, the runtime's streaming server,
+ *  the log files on disk, and the Pod at the end of every stream. */
+const STREAMS: Def[] = [
+  {
+    id: "sx.api", level: "streams", g: [-96, -44], foot: [14, 14], name: "API server", sub: "10.0.0.10:6443",
+    about: "The cluster's API server. kubectl's logs, exec and port-forward requests all end here first; it checks them, then opens a connection of its own to the kubelet.",
+    label: below(36), box: [-70, -60, 70, 60], art: memo(apiServer(S * 0.6)),
+  },
+  {
+    id: "sx.kubelet", level: "streams", g: [-44, -44], foot: [21, 16], name: "kubelet", sub: "10.0.1.12:10250 · HTTPS",
+    about: "The node agent, with an HTTPS server of its own on port 10250. It answers log requests from files, and hands exec and port-forward on to the container runtime.",
+    label: below(36), box: [-80, -50, 80, 60], art: memo(chip(S, 9, 7, 3, "kubelet", "hot")),
+  },
+  {
+    id: "sx.cri", level: "streams", g: [4, -44], foot: [25, 16], name: "containerd", sub: "CRI · streaming server on 127.0.0.1",
+    about: "The container runtime. For exec and port-forward it opens a short-lived streaming endpoint on the node's loopback and gives the kubelet its URL. It also writes every container's output to a log file.",
+    label: below(36), box: [-90, -50, 90, 60], art: memo(chip(S, 11, 7, 3, "containerd")),
+  },
+  {
+    id: "sx.logs", level: "streams", g: [-20, 8], foot: [19, 13], name: "/var/log/pods/…", sub: "one file per container start",
+    about: "Where a container's stdout and stderr end up: plain files on node-2's disk, one line per write, each with a timestamp and the stream it came from.",
+    label: below(30), box: [-100, -40, 100, 55], art: memo(chip(S, 8, 6, 2, "0.log")),
+  },
+  {
+    id: "sx.web", level: "streams", g: [52, -12], foot: [20, 20], name: "web-…-x2kqp", sub: "10.244.2.17 · web :8080",
+    about: "The web Pod. Its container writes logs to stdout, runs whatever exec starts inside its namespaces, and listens on 8080, which port-forward reaches from inside the Pod.",
+    label: below(46), box: [-90, -70, 90, 75], art: memo(pod(S * 0.85)),
+  },
+]
+
 const place = (d: Def): Actor => ({ ...d, pos: toScreen(d.level, d.g) })
 
 export const ACTORS: Actor[] = [
@@ -647,13 +678,14 @@ export const ACTORS: Actor[] = [
   ...VAULT,
   ...ARGOCD,
   ...CERTMANAGER,
+  ...STREAMS,
 ].map(place)
 
 const BADGE: Record<ResourceKind, string> = {
   deployment: "DEP", replicaset: "RS", service: "SVC", hpa: "HPA", statefulset: "STS",
   job: "JOB", cronjob: "CJ", configmap: "CM", secret: "SEC", ingress: "ING",
   pvc: "PVC", pv: "PV", daemonset: "DS", policy: "POL", policyreport: "REP", networkpolicy: "NP", csr: "CSR", pdb: "PDB", scaledobject: "SO", resourcequota: "RQ", limitrange: "LR", pod: "POD",
-  application: "APP", issuer: "ISS", certificate: "CRT", certificaterequest: "CR", order: "ORD", challenge: "CHL",
+  application: "APP", namespace: "NS", database: "DB", issuer: "ISS", certificate: "CRT", certificaterequest: "CR", order: "ORD", challenge: "CHL",
 }
 
 const resource = (id: string, kind: ResourceKind, name: string, sub: string, about: string, g: Point, label?: Actor["label"]): Actor =>
@@ -701,6 +733,9 @@ const RESOURCES: Actor[] = [
   resource("team-quota", "resourcequota", "ResourceQuota team-a", "pods 0/5", "Hard limits on what the namespace may use in total: CPU and memory requests, and the number of Pods. Checked when each Pod is created.", [28, -68]),
   resource("team-limits", "limitrange", "LimitRange defaults", "100m / 128Mi", "Default requests and limits for containers that don't set their own, filled in when each Pod is created.", [-4, -68], [0, -52, "middle"]),
   resource("nightly-job", "job", "Job nightly-report", "made by CronJob", "A Job stamped from a CronJob template on one schedule tick. Its name carries the tick's epoch-minutes.", [28, -100]),
+  // a namespace being deleted, and the custom resource that holds it up
+  resource("ns-preview", "namespace", "Namespace preview-42", "Terminating", "A namespace: a name that every namespaced object in it carries. Deleting one deletes everything in it first, and it stays, Terminating, until that is done.", [28, -100], [0, -52, "middle"]),
+  resource("preview-db", "database", "Database preview-db", "db.example.com/v1", "A custom resource that an operator watches: it stands for a real database on a server outside the cluster. Its finalizer is the operator's promise to drop that database before the object goes.", [60, -68], [0, -52, "middle"]),
   // cert-manager's chain: the issuer on the left, then two rows behind node-2, the Certificate and its Secret in front
   resource("cm-issuer", "issuer", "ClusterIssuer letsencrypt-prod", "ACME · HTTP-01", "Where certificates come from: Let's Encrypt's production directory, the ACME account to use, and how to prove a name, here by serving a file through ingress-nginx.", [-66, -12]),
   resource("cm-cert", "certificate", "Certificate tls-shop", "shop.example.com", "What you want: a certificate for these names, from this issuer, kept in this Secret and renewed before it runs out. cert-manager made this one from the Ingress.", [-4, -68]),
@@ -852,6 +887,14 @@ export const CABLES: Record<Level, Cable[]> = {
   ],
   // the ACME calls go straight out; anything fetching shop.example.com comes back in through the load balancer;
   // ingress-nginx's watch runs under the solver to the API server
+  // the API server only reaches the kubelet; the kubelet reads the files itself and hands streams to containerd
+  streams: [
+    cable("sx.api", "sx.kubelet", [-96, -44], [-44, -44]),
+    cable("sx.kubelet", "sx.cri", [-44, -44], [4, -44]),
+    cable("sx.cri", "sx.web", [4, -44], [52, -44], [52, -12]),
+    cable("sx.cri", "sx.logs", [4, -44], [4, 8], [-20, 8]),
+    cable("sx.kubelet", "sx.logs", [-44, -44], [-44, 8], [-20, 8]),
+  ],
   certmanager: [
     cable("cm.ctrl", "cm.api", [-44, -44], [-96, -44]),
     cable("cm.ctrl", "cm.le", [-44, -44], [-44, -56], [56, -56]),
@@ -877,6 +920,7 @@ export const JOINTS: Record<Level, Point[]> = {
   vault: [],
   argocd: [],
   certmanager: [[40, 4]],
+  streams: [],
 }
 
 /** The plate each level stands on, in ground units, and what is written on it (one line per \\n). */
@@ -893,6 +937,7 @@ export const FLOORS: Record<Level, { x0: number; x1: number; y0: number; y1: num
   vault: { x0: -102, x1: 46, y0: -60, y1: 22, text: "node-2 · 10.0.1.12", at: [-60, 19.6] },
   argocd: { x0: -74, x1: 38, y0: -70, y1: 34, text: "node-1 · 10.0.1.11", at: [4, 30.4] },
   certmanager: { x0: -72, x1: 28, y0: -66, y1: 44, text: "node-1 · 10.0.1.11", at: [-70, 40.4] },
+  streams: { x0: -72, x1: 78, y0: -62, y1: 28, text: "node-2 · 10.0.1.12", at: [-70, 24.4] },
 }
 
 export type Floor = (typeof FLOORS)[Level]
@@ -1204,6 +1249,7 @@ export const LEVEL_NAME: Record<Level, string> = {
   vault: "Pod web-…-x2kqp, with the Vault agent",
   argocd: "node-1, with Argo CD",
   certmanager: "node-1, with cert-manager",
+  streams: "node-2, streaming to kubectl",
 }
 
 /** The chain of levels above and including this one, for the breadcrumb. */
