@@ -40,7 +40,7 @@ export const loadbalancerService: Lesson = {
     {
       title: "TYPE: LOADBALANCER",
       subtitle: "a Service that asks for more",
-      body: "You create Service web with type LoadBalancer. The API server does what it does for any Service, plus one thing. It allocates a ClusterIP, and because a LoadBalancer Service also needs a port on every node, a NodePort, 31380. kube-proxy on each node opens that port and sends what arrives to web's Pods. The status has room for an external address, but nothing has filled it in, so kubectl shows <pending>. The API server can't fill it in itself: it has no load balancer to give.",
+      body: "You create Service web with type LoadBalancer. The API server does what it does for any Service, plus one thing. It allocates a ClusterIP, and because a LoadBalancer Service also needs a port on every node, a NodePort, 31380. kube-proxy on each node adds rules for that port, which send what arrives to web's Pods. The status has room for an external address, but nothing has filled it in, so kubectl shows <pending>. The API server can't fill it in itself: it has no load balancer to give.",
       facts: [
         ["CLUSTERIP", "10.96.0.42:80"],
         ["NODEPORT", `${NODEPORT} · on every node`],
@@ -72,10 +72,10 @@ export const loadbalancerService: Lesson = {
         }),
         ev({
           id: "lb3", at: 40, src: API, dst: "kube-proxy · node-2", layer: "control", size: "1.4 KB", title: "EVERY NODE OPENS THE PORT", path: ["api", "node2"],
-          says: "kube-proxy on every node sees the Service and opens 31380, even on node-2, which runs no web Pod.",
+          says: "kube-proxy on every node sees the Service and adds rules for 31380, even on node-2, which runs no web Pod.",
           info: "WATCH ADDED Service web · EndpointSlice web-x7k2p",
           decoded: [sec("KUBE-PROXY · NODE-2", [["KUBE-NODEPORTS", `tcp dpt:${NODEPORT} → KUBE-EXT-…`, true], ["endpoints", "3 Pods, all on node-1"], ["so a packet here", "is sent on to node-1"]])],
-          note: "node-1's kube-proxy writes the same rules. A NodePort is open on every node, whether or not the node runs a Pod of the Service.",
+          note: "node-1's kube-proxy writes the same rules. A NodePort works on every node, whether or not the node runs a Pod of the Service.",
         }),
       ],
     },
@@ -130,11 +130,11 @@ export const loadbalancerService: Lesson = {
     {
       title: "AN ADDRESS, WRITTEN BACK",
       subtitle: "<pending> no more",
-      body: "AWS answers with the load balancer's DNS name. The cloud controller manager writes it into the Service's status, and kubectl get svc shows it under EXTERNAL-IP. Meanwhile the load balancer starts checking its targets: a TCP connection to port 31380 on each node, every ten seconds. Both nodes answer, node-2 too, because kube-proxy accepts on any node and sends the traffic on. A minute or two after you created the Service, the address works.",
+      body: "AWS answers with the load balancer's DNS name. The cloud controller manager writes it into the Service's status, and kubectl get svc shows it under EXTERNAL-IP. Meanwhile the load balancer starts checking its targets: a TCP connection to port 31380 on each node, every 30 seconds. Both nodes answer, node-2 too, because its rules pass the connection on to a web Pod on node-1. A minute or two after you created the Service, the address works.",
       facts: [
         ["STATUS", "loadBalancer.ingress[0].hostname"],
         ["EXTERNAL-IP", `${HOST.slice(0, 18)}…`],
-        ["HEALTH CHECK", `TCP :${NODEPORT} · every 10 s`],
+        ["HEALTH CHECK", `TCP :${NODEPORT} · every 30 s`],
         ["HEALTHY", "node-1 · node-2"],
       ],
       view: "cluster",
@@ -158,10 +158,10 @@ export const loadbalancerService: Lesson = {
           note: "On AWS it's a name, not an IP: the load balancer's addresses can change, the name doesn't. Other clouds write an ip here instead.",
         }),
         ev({
-          id: "lb10", at: 70 * S, src: LB, dst: "kube-proxy · node-2", layer: "net", size: "74 B", title: "HEALTH CHECKS", path: ["lb", "node2"],
-          says: "The load balancer checks each node by opening a TCP connection to 31380. node-2 answers too.",
+          id: "lb10", at: 95 * S, src: LB, dst: "kube-proxy · node-2", layer: "net", size: "74 B", title: "HEALTH CHECKS", path: ["lb", "node2"],
+          says: "The load balancer checks each node with a TCP connection to 31380. node-2 passes too.",
           info: `TCP SYN → 10.0.1.12:${NODEPORT} · SYN-ACK`,
-          decoded: [sec("TARGET HEALTH", [["node-1", "healthy"], ["node-2", "healthy · no web Pod, but the port is open", true], ["checked", "every 10 s · 3 in a row to change state"]])],
+          decoded: [sec("TARGET HEALTH", [["node-1", "healthy"], ["node-2", "healthy · no web Pod, but its rules forward the check to one", true], ["checked", "every 30 s · 3 in a row to change state"]])],
         }),
       ],
     },
@@ -261,10 +261,10 @@ export const loadbalancerService: Lesson = {
     {
       title: "DELETED, AND CLEANED UP",
       subtitle: "what the finalizer is for",
-      body: "You delete the Service. Because of the finalizer, the API server only marks it with a deletionTimestamp. The cloud controller manager sees that and deletes everything it created in AWS: the listener, the target group, the load balancer. Only when they are gone does it remove its finalizer, and the Service disappears. Without that finalizer, a Service deleted while the controller was down would leave a load balancer behind, still running and still billed, with nothing in the cluster pointing to it.",
+      body: "You delete the Service. Because of the finalizer, the API server only marks it with a deletionTimestamp. The cloud controller manager sees that and deletes what it created in AWS: the load balancer, which takes its listener with it, then the target group. Only when they are gone does it remove its finalizer, and the Service disappears. Without that finalizer, a Service deleted while the controller was down would leave a load balancer behind, still running and still billed, with nothing in the cluster pointing to it.",
       facts: [
         ["DELETE", "marks the Service · deletionTimestamp"],
-        ["CLOUD CONTROLLER", "deletes listener · target group · NLB"],
+        ["CLOUD CONTROLLER", "deletes the NLB · then its target group"],
         ["THEN", "removes its finalizer"],
         ["WITHOUT IT", "an orphaned, billed load balancer"],
       ],
@@ -281,8 +281,8 @@ export const loadbalancerService: Lesson = {
         ev({
           id: "lb21", at: 3600 * S + 300, src: CCM, dst: AWS, layer: "net", size: "0.8 KB", title: "TEAR DOWN", path: ["kcm", "cloud"],
           says: "The cloud controller manager sees the deletion and removes what it made in AWS.",
-          info: "DeleteListener · DeleteLoadBalancer · DeleteTargetGroup",
-          decoded: [sec("AWS", [["listener :80", "deleted"], ["load balancer", `${LB_NAME} · deleted`, true], ["target group", "deleted"]])],
+          info: "DeleteLoadBalancer · DeleteTargetGroup",
+          decoded: [sec("AWS", [["load balancer", `${LB_NAME} · deleted`, true], ["listener :80", "deleted with it"], ["target group", "deleted after · it can't go while in use"]])],
         }),
         ev({
           id: "lb22", at: 3600 * S + 9000, src: CCM, dst: API, layer: "api", size: "0.3 KB", title: "FINALIZER OFF", path: ["kcm", "api"],
@@ -299,7 +299,7 @@ export const loadbalancerService: Lesson = {
   timing: [
     { value: "t1", label: "Service saved, <pending>", layer: "api", start: 0, duration: 40 },
     { value: "t2", label: "NLB created in AWS", layer: "net", start: 300, duration: 2300 },
-    { value: "t3", label: "targets healthy", layer: "net", start: 2600, duration: 67400 },
+    { value: "t3", label: "targets healthy", layer: "net", start: 2600, duration: 92400 },
     { value: "t4", label: "a visitor's request", layer: "net", start: 120 * S, duration: 5 },
     { value: "t5", label: "Local, node-2 out", layer: "drop", start: 600 * S, duration: 30 * S },
     { value: "t6", label: "deleted, LB torn down", layer: "api", start: 3600 * S, duration: 9000 },
