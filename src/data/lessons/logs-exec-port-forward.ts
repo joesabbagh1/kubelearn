@@ -79,7 +79,7 @@ export const logsExecPortForward: Lesson = {
     {
       title: "LOGS ARE FILES",
       subtitle: "the kubelet reads them off the disk",
-      body: "Inside node-2. When the web container writes to stdout, the write goes to a pipe that containerd's shim holds, and the shim appends it to a file, one line per write, with a timestamp and the stream's name in front. The kubelet answers the log request by reading that file itself: the last 20 lines, then, because you asked to follow, every new line as it lands. The files are rotated at 10 MiB, five kept, so old logs simply fall off the end. And a container that restarted starts a new file: the old one is still there, for kubectl logs --previous.",
+      body: "Inside node-2. When the web container writes to stdout, the write goes into a pipe, and containerd, reading the other end, appends it to a file, one line per write, with a timestamp and the stream's name in front. The kubelet answers the log request by reading that file itself: the last 20 lines, then, because you asked to follow, every new line as it lands. The files are rotated at 10 MiB, five kept, so old logs simply fall off the end. And a container that restarted starts a new file: the old one is still there, for kubectl logs --previous.",
       facts: [
         ["FILE", `${LOGDIR}/0.log`],
         ["LINE FORMAT", "timestamp · stdout or stderr · F or P · the text"],
@@ -91,7 +91,7 @@ export const logsExecPortForward: Lesson = {
       events: [
         ev({
           id: "ks3", at: 4, src: "web", dst: "0.log", layer: "node", size: "0.1 KB", title: "STDOUT TO A FILE", path: ["sx.web", "sx.logs"],
-          says: "The app writes a line to stdout. containerd's shim appends it to the container's log file.",
+          says: "The app writes a line to stdout. containerd reads it from the pipe and appends it to the container's log file.",
           info: `write(1, "GET /api/orders 200 12ms\\n")  →  ${LOGDIR}/0.log`,
           decoded: [sec("ONE LINE IN 0.LOG", [["timestamp", "2026-12-05T10:00:01.482913077Z"], ["stream", "stdout"], ["tag", "F · a full line · P would be part of a long one"], ["text", "GET /api/orders 200 12ms", true]])],
           note: "Nothing in the app knows about Kubernetes logging. Write to stdout and stderr, and the node does the rest. A log shipper such as Fluent Bit reads these same files from every node.",
@@ -115,7 +115,7 @@ export const logsExecPortForward: Lesson = {
           id: "ks6", at: 4 * S, src: "web", dst: "0.log", layer: "node", size: "0.1 KB", title: "A NEW LINE", path: ["sx.web", "sx.logs"],
           says: "Four seconds later the app logs another request. It reaches your terminal within a moment.",
           info: "GET /api/cart 200 9ms",
-          decoded: [sec("PATH OF ONE LINE", [["app → shim → file", "on node-2"], ["file → kubelet → API server → kubectl", "over two connections, both already open", true]])],
+          decoded: [sec("PATH OF ONE LINE", [["app → pipe → containerd → file", "on node-2"], ["file → kubelet → API server → kubectl", "over two connections, both already open", true]])],
           note: "When the node is gone, so are these files, and kubectl logs has nothing to read. Logs you need to keep belong in a system that collects them off the nodes.",
         }),
       ],
