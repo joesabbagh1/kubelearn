@@ -13,7 +13,7 @@ test("lesson ids are unique", () => {
 
 test("every lesson is written", () => {
   expect(LESSONS.map((l) => l.id)).toEqual([
-    "deploy-an-app", "request-finds-pod", "rolling-update", "argocd-gitops",
+    "deploy-an-app", "request-finds-pod", "rolling-update", "argocd-gitops", "helm-install",
     "pod-to-pod-same-node", "pod-to-pod-across-nodes", "pod-calls-service",
     "dns-in-cluster", "ingress-gateway", "network-policy", "cilium-ebpf", "service-mesh-istio",
     "starting-a-container", "image-pull", "probes-restarts",
@@ -257,6 +257,23 @@ describe("the cert-manager lesson", () => {
       expect(route, from).toContainEqual(actorById("cm.nginx")!.g)
     }
     expect(groundRoute("certmanager", "cm.ctrl", "cm.le")).not.toContainEqual(actorById("cm.lb")!.g)
+  })
+})
+
+describe("the Helm lesson", () => {
+  const lesson = lessonById("helm-install")!
+  const { events } = timeline(lesson)
+  const at = (id: string) => events.findIndex((e) => e.id === id)
+
+  test("the chart is rendered on your laptop, and every write to the cluster goes through the API server", () => {
+    expect(events.filter((e) => e.src === "helm").every((e) => ["api", "charts", "you"].includes(e.path![1]))).toBe(true)
+    expect(events[at("hm4")].path).toEqual(["you", "you"])
+  })
+
+  test("each release record is written pending before the objects, and deployed after them", () => {
+    expect(at("hm6")).toBeLessThan(at("hm7"))
+    expect(at("hm9")).toBeLessThan(at("hm10"))
+    expect(at("hm14")).toBeLessThan(at("hm15"))
   })
 })
 

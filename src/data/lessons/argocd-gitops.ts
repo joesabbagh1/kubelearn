@@ -619,7 +619,7 @@ export const argocdGitops: Lesson = {
       ["TARGET STATE", "rendered by repo-server · tied to one commit"],
       ["LIVE STATE", "the controller's own copy · fed by list and watch"],
       ["REFRESH", "at once on a webhook · otherwise every 2 to 3 min"],
-      ["NEXT", "Pod to Pod, same node"],
+      ["NEXT", "Installing a Helm chart"],
     ],
   },
 }
