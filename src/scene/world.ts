@@ -147,6 +147,11 @@ const CLUSTER: Def[] = [
     label: below(42), box: [-90, -60, 90, 80], art: memo(rack(S * 0.85, "ACME")),
   },
   {
+    id: "charts", level: "cluster", g: [-40, 50], foot: [18, 18], name: "Chart registry", sub: "registry.example.com · OCI",
+    about: "An OCI registry, the same kind that holds container images. Here it holds Helm charts: each version a small tar.gz of templates and default values.",
+    label: below(42), box: [-90, -60, 90, 80], art: memo(rack(S * 0.85, "OCI")),
+  },
+  {
     id: "oidc", level: "cluster", g: [78, -70], foot: [18, 18], name: "OIDC issuer", sub: "kubelearn-oidc.s3…amazonaws.com",
     about: "Where the cluster publishes its token issuer's discovery document and public keys, so anyone can check a ServiceAccount token's signature without asking the cluster.",
     label: below(42), box: [-90, -60, 90, 80], art: memo(rack(S * 0.85, "OIDC")),
@@ -703,6 +708,7 @@ const RESOURCES: Actor[] = [
   resource("cm-order", "order", "Order tls-shop-1-34128…", "ACME order", "The ACME order behind one CertificateRequest: which names it covers, which proofs Let's Encrypt still wants, and where to send the CSR once they are done.", [28, -100], [0, -52, "middle"]),
   resource("cm-challenge", "challenge", "Challenge …-18983", "HTTP-01 · shop.example.com", "One proof for one name. cert-manager starts a solver for it, checks it can be reached, and tells Let's Encrypt to look.", [60, -100], [0, -52, "middle"]),
   resource("cm-secret", "secret", "Secret tls-shop", "kubernetes.io/tls", "The certificate chain and its private key, as tls.crt and tls.key. The Ingress names it, and ingress-nginx serves what is in it.", [-4, -100], [0, -52, "middle"]),
+  resource("helm-release", "secret", "sh.helm.release.v1.web.v1", "helm.sh/release.v1", "A Helm release record: a Secret in the release's namespace holding the chart, the values and the rendered manifest of one revision, gzipped. helm list, upgrade and rollback read these; nothing else in the cluster does.", [-4, -100], [0, -52, "middle"]),
   resource("search-pod", "pod", "Pod search", "Pending", "A Pod with no node: it exists only as a record in the API until the scheduler places it.", [28, -68]),
 ]
 
@@ -748,6 +754,7 @@ export const CABLES: Record<Level, Cable[]> = {
     cable("node2", "node3", [36, -26], [36, -62]),
     cable("cloud", "node3", [84, -62], [36, -62]),
     cable("sts", "oidc", [96, -28], [96, -70], [78, -70]),
+    cable("charts", "you", [-40, 50], [0, 50]),
     cable("letsencrypt", "node1", [96, -40], [54, -40], [54, 10], [36, 10]),
     cable("vault", "node1", [84, -8], [54, -8], [54, 10], [36, 10]),
     cable("git", "node1", [84, -8], [54, -8], [54, 10], [36, 10]),
