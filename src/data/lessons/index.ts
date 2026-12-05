@@ -3,6 +3,7 @@ import { deployAnApp } from "./deploy-an-app"
 import { requestFindsPod } from "./request-finds-pod"
 import { rollingUpdate } from "./rolling-update"
 import { argocdGitops } from "./argocd-gitops"
+import { helmInstall } from "./helm-install"
 import { podToPodSameNode } from "./pod-to-pod-same-node"
 import { podToPodAcrossNodes } from "./pod-to-pod-across-nodes"
 import { podCallsService } from "./pod-calls-service"
@@ -15,11 +16,13 @@ import { startingAContainer } from "./starting-a-container"
 import { imagePull } from "./image-pull"
 import { probesRestarts } from "./probes-restarts"
 import { oomKilled } from "./oom-killed"
+import { logsExecPortForward } from "./logs-exec-port-forward"
 import { mountingVolume } from "./mounting-volume"
 import { gpuDevicePlugin } from "./gpu-device-plugin"
 import { listAndWatch } from "./list-and-watch"
 import { theScheduler } from "./the-scheduler"
 import { pendingPod } from "./pending-pod"
+import { stuckNamespace } from "./stuck-namespace"
 import { reconcileLoops } from "./reconcile-loops"
 import { nodeGoesDark } from "./node-goes-dark"
 import { nodeJoins } from "./node-joins"
@@ -47,6 +50,7 @@ export const LESSONS: Lesson[] = [
   requestFindsPod,
   rollingUpdate,
   argocdGitops,
+  helmInstall,
   podToPodSameNode,
   podToPodAcrossNodes,
   podCallsService,
@@ -59,11 +63,13 @@ export const LESSONS: Lesson[] = [
   imagePull,
   probesRestarts,
   oomKilled,
+  logsExecPortForward,
   mountingVolume,
   gpuDevicePlugin,
   listAndWatch,
   theScheduler,
   pendingPod,
+  stuckNamespace,
   reconcileLoops,
   nodeGoesDark,
   nodeJoins,

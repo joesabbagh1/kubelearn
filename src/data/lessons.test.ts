@@ -13,12 +13,12 @@ test("lesson ids are unique", () => {
 
 test("every lesson is written", () => {
   expect(LESSONS.map((l) => l.id)).toEqual([
-    "deploy-an-app", "request-finds-pod", "rolling-update", "argocd-gitops",
+    "deploy-an-app", "request-finds-pod", "rolling-update", "argocd-gitops", "helm-install",
     "pod-to-pod-same-node", "pod-to-pod-across-nodes", "pod-calls-service",
     "dns-in-cluster", "ingress-gateway", "network-policy", "cilium-ebpf", "service-mesh-istio",
     "starting-a-container", "image-pull", "probes-restarts",
-    "oom-killed", "mounting-volume", "gpu-device-plugin", "list-and-watch",
-    "the-scheduler", "pending-pod", "reconcile-loops", "node-goes-dark", "node-joins", "draining-a-node", "upgrading-the-cluster", "etcd-backup-restore",
+    "oom-killed", "logs-exec-port-forward", "mounting-volume", "gpu-device-plugin", "list-and-watch",
+    "the-scheduler", "pending-pod", "stuck-namespace", "reconcile-loops", "node-goes-dark", "node-joins", "draining-a-node", "upgrading-the-cluster", "etcd-backup-restore",
     "graceful-shutdown", "prometheus-scrape", "autoscaling", "keda-scale-to-zero", "model-server-startup", "configmaps-secrets",
     "statefulset-storage", "jobs-cronjobs", "rbac-tokens", "pod-cloud-credentials", "vault-agent-injector", "cert-manager-tls", "kyverno-policies", "tenant-quotas", "falco-alerts",
   ])
@@ -203,6 +203,25 @@ describe("the Argo CD lesson", () => {
   })
 })
 
+describe("the stuck-namespace lesson", () => {
+  const lesson = lessonById("stuck-namespace")!
+  const { events } = timeline(lesson)
+  const at = (id: string) => events.find((e) => e.id === id)!
+
+  test("the namespace outlives everything in it, and the PVC outlives the Pod that mounts it", () => {
+    const gone = (card: string) => events.find((e) => e.res && card in e.res && e.res[card] === null)!
+    expect(gone("uploads-pvc").at).toBeGreaterThan(events.filter((e) => e.pods?.node2).at(-1)!.at)
+    for (const card of ["web-deploy", "web-rs", "web-svc", "uploads-pvc", "preview-db"]) {
+      expect(gone(card).at, card).toBeLessThan(gone("ns-preview").at)
+    }
+  })
+
+  test("the namespace's own finalizer is removed only after the last finalizer inside it", () => {
+    expect(at("sn18").at).toBeLessThan(at("sn20").at)
+    expect(at("sn20").info).toContain("/finalize")
+  })
+})
+
 describe("the cert-manager lesson", () => {
   const lesson = lessonById("cert-manager-tls")!
 
@@ -266,5 +285,44 @@ describe("the Prometheus lesson", () => {
   test("every card is created by an event that lands on the API server", () => {
     const born = events.flatMap((e) => createdBy(lesson, e).map((id) => [id, e.path?.[1]]))
     expect(Object.fromEntries(born)).toEqual({ "web-sm": "api", "prom-config": "api", "web-rule": "api" })
+  })
+})
+
+describe("the Helm lesson", () => {
+  const lesson = lessonById("helm-install")!
+  const { events } = timeline(lesson)
+  const at = (id: string) => events.findIndex((e) => e.id === id)
+
+  test("the chart is rendered on your laptop, and every write to the cluster goes through the API server", () => {
+    expect(events.filter((e) => e.src === "helm").every((e) => ["api", "charts", "you"].includes(e.path![1]))).toBe(true)
+    expect(events[at("hm4")].path).toEqual(["you", "you"])
+  })
+
+  test("each release record is written pending before the objects, and deployed after them", () => {
+    expect(at("hm6")).toBeLessThan(at("hm7"))
+    expect(at("hm9")).toBeLessThan(at("hm10"))
+    expect(at("hm14")).toBeLessThan(at("hm15"))
+  })
+})
+
+describe("the logs, exec and port-forward lesson", () => {
+  const lesson = lessonById("logs-exec-port-forward")!
+
+  test("dives into node-2 and comes back out of it", () => {
+    const changes = lesson.steps.flatMap((step, i) => {
+      const next = lesson.steps[i + 1]
+      return next && next.view !== step.view ? [{ i, into: next.view === "streams" }] : []
+    })
+    expect(changes.some((c) => c.into) && changes.some((c) => !c.into)).toBe(true)
+    for (const { i, into } of changes) {
+      expect((into ? transitionAfter : surfaceAfter)(lesson, i)?.to, `after step ${i + 1}`).toBe("node2")
+    }
+  })
+
+  test("the API server reaches the Pod only through the kubelet and containerd, and the kubelet reads logs without them", () => {
+    const route = groundRoute("streams", "sx.api", "sx.web")
+    for (const id of ["sx.kubelet", "sx.cri"]) expect(route).toContainEqual(actorById(id)!.g)
+    expect(groundRoute("streams", "sx.kubelet", "sx.logs")).not.toContainEqual(actorById("sx.cri")!.g)
+    expect(groundRoute("streams", "sx.web", "sx.logs")).not.toContainEqual(actorById("sx.kubelet")!.g)
   })
 })
