@@ -6,6 +6,8 @@ const UPPER = new Set([
 
 const PROPER: Record<string, string> = {
   ADMISSIONREVIEW: "AdmissionReview",
+  ANALYSISRUN: "AnalysisRun",
+  ANALYSISTEMPLATE: "AnalysisTemplate",
   ARGO: "Argo",
   ARGOCD: "argocd",
   ASSUMEROLEWITHWEBIDENTITY: "AssumeRoleWithWebIdentity",
@@ -61,6 +63,7 @@ const PROPER: Record<string, string> = {
   KUSTOMIZE: "Kustomize",
   KYVERNO: "Kyverno",
   REKOR: "Rekor",
+  ROLLOUT: "Rollout",
   FULCIO: "Fulcio",
   SIGSTORE: "Sigstore",
   COSIGN: "cosign",

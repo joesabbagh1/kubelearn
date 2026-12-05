@@ -295,11 +295,11 @@ export const rollingUpdate: Lesson = {
   ],
   summary: {
     title: "ROLLED OUT",
-    body: "Three rounds of surge, wait, retire, and the number of ready Pods never dropped below 3. The slow part was waiting for readiness, which is the point: the rollout only moves as fast as new Pods can prove they work. The other half of zero downtime is the app's: handle SIGTERM, and leave time for the endpoints to update.",
+    body: "Three rounds of surge, wait, retire, and the number of ready Pods never dropped below 3. The slow part was waiting for readiness, which is the point: the rollout only moves as fast as new Pods can prove they work. The other half of zero downtime is the app's: handle SIGTERM, and leave time for the endpoints to update. And ready only means the Pod answers its probe, not that the new version is right; the next lesson checks that with real traffic.",
     facts: [
       ["READY PODS", "never fewer than 3"],
       ["MOST TIME", "readiness delay, 10 s per round"],
-      ["NEXT", "Deploy from Git with Argo CD"],
+      ["NEXT", "A canary release"],
     ],
   },
 }

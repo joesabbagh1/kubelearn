@@ -13,7 +13,7 @@ test("lesson ids are unique", () => {
 
 test("every lesson is written", () => {
   expect(LESSONS.map((l) => l.id)).toEqual([
-    "deploy-an-app", "request-finds-pod", "rolling-update", "argocd-gitops", "helm-install",
+    "deploy-an-app", "request-finds-pod", "rolling-update", "canary-rollout", "argocd-gitops", "helm-install",
     "pod-to-pod-same-node", "pod-to-pod-across-nodes", "pod-calls-service",
     "dns-in-cluster", "ingress-gateway", "network-policy", "cilium-ebpf", "service-mesh-istio",
     "starting-a-container", "image-pull", "probes-restarts",
@@ -363,5 +363,30 @@ describe("the logs, exec and port-forward lesson", () => {
     for (const id of ["sx.kubelet", "sx.cri"]) expect(route).toContainEqual(actorById(id)!.g)
     expect(groundRoute("streams", "sx.kubelet", "sx.logs")).not.toContainEqual(actorById("sx.cri")!.g)
     expect(groundRoute("streams", "sx.web", "sx.logs")).not.toContainEqual(actorById("sx.kubelet")!.g)
+  })
+})
+
+describe("the canary rollout lesson", () => {
+  const lesson = lessonById("canary-rollout")!
+  const { events } = timeline(lesson)
+  const at = (id: string) => events.findIndex((e) => e.id === id)
+
+  test("traffic moves to a canary only once it is ready, and away from it before its Pods go", () => {
+    expect(at("ro9")).toBeLessThan(at("ro11"))
+    const abort = events[at("ro27")]
+    expect(abort.info.indexOf("canary-weight")).toBeLessThan(abort.info.indexOf("replicas 0"))
+  })
+
+  test("the stable Service moves only after the analysis passed and the new Pods are ready", () => {
+    expect(at("ro18")).toBeLessThan(at("ro21"))
+    expect(at("ro20")).toBeLessThan(at("ro21"))
+    expect(resourcesAt(lesson, 5)["web-svc"]?.sub).toContain("c9f6")
+  })
+
+  test("every card is created by an event that lands on the API server", () => {
+    const born = events.flatMap((e) => createdBy(lesson, e).map((id) => [id, e.path?.[1]]))
+    expect(Object.fromEntries(born)).toEqual({
+      "web-ro": "api", "web-canary-svc": "api", "web-at": "api", "web-rs": "api", "shop-ing-canary": "api", "web-rs2": "api", "web-ar": "api", "web-rs3": "api",
+    })
   })
 })
