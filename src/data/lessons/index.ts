@@ -42,6 +42,7 @@ import { podCloudCredentials } from "./pod-cloud-credentials"
 import { vaultAgentInjector } from "./vault-agent-injector"
 import { certManagerTls } from "./cert-manager-tls"
 import { kyvernoPolicies } from "./kyverno-policies"
+import { signedImages } from "./signed-images"
 import { tenantQuotas } from "./tenant-quotas"
 import { falcoAlerts } from "./falco-alerts"
 
@@ -89,6 +90,7 @@ export const LESSONS: Lesson[] = [
   vaultAgentInjector,
   certManagerTls,
   kyvernoPolicies,
+  signedImages,
   tenantQuotas,
   falcoAlerts,
 ]
