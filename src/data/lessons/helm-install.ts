@@ -220,7 +220,7 @@ export const helmInstall: Lesson = {
           says: "helm reads the last record, renders chart 1.5.0, and writes revision 2 as pending-upgrade.",
           info: "GET secrets?labelSelector=name=web,owner=helm  ·  POST secrets  sh.helm.release.v1.web.v2",
           res: { "helm-release": release(2, "pending-upgrade", "creating") },
-          decoded: [sec("UPGRADE", [["from", "revision 1 · web-1.4.0 · app 1.8.2"], ["to", "revision 2 · web-1.5.0 · app 1.9.0", true], ["values", "yours from revision 1? only with --reuse-values · otherwise the chart's defaults plus what you pass now"]])],
+          decoded: [sec("UPGRADE", [["from", "revision 1 · web-1.4.0 · app 1.8.2"], ["to", "revision 2 · web-1.5.0 · app 1.9.0", true], ["values", "-f values-prod.yaml again · pass none and revision 1's are reused, pass any and only those count"]])],
         }),
         ev({
           id: "hm14", at: 60 * MIN + 200, src: "helm", dst: API, layer: "api", size: "1.9 KB", title: "PRE-UPGRADE HOOK", path: ["you", "api"],
