@@ -1,6 +1,6 @@
 const UPPER = new Set([
   "ACK", "ACME", "API", "ARP", "AWS", "BPF", "CA", "CD", "CDI", "CEL", "CI", "CIDR", "CNI", "CPU", "CRI", "CSR", "CUDA", "DRA", "DNAT", "DNS", "EDS", "FDB", "GET", "GIT", "GPU", "HBONE", "HPA", "HTTP", "IAM", "ID", "IP", "IPAM", "JWT", "KV",
-  "L4", "MAC", "MIG", "MTU", "NVIDIA", "NVML", "OCI", "OIDC", "PCI", "RSA", "SPIFFE", "NAT", "NXDOMAIN", "OK", "OOM", "PDB", "PID", "PV", "PVC", "RBAC", "RV", "S3", "SIGTERM", "SNAT", "SNI", "STS", "SYN", "TCP", "TLS",
+  "L4", "LB", "MAC", "MIG", "MTU", "NVIDIA", "NVML", "OCI", "OIDC", "PCI", "RSA", "SPIFFE", "NAT", "NLB", "NXDOMAIN", "OK", "OOM", "PDB", "PID", "PV", "PVC", "RBAC", "RV", "S3", "SIGTERM", "SNAT", "SNI", "STS", "SYN", "TCP", "TLS",
   "TTL", "UDP", "URL", "VIP", "VM", "VRAM", "VTEP", "VXLAN",
 ])
 
@@ -16,6 +16,7 @@ const PROPER: Record<string, string> = {
   CILIUM: "Cilium",
   CLIENTHELLO: "ClientHello",
   CLUSTERIP: "ClusterIP",
+  LOADBALANCER: "LoadBalancer",
   CLUSTERISSUER: "ClusterIssuer",
   CERTIFICATEREQUEST: "CertificateRequest",
   CERTIFICATESIGNINGREQUEST: "CertificateSigningRequest",

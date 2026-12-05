@@ -9,6 +9,7 @@ import { podToPodSameNode } from "./pod-to-pod-same-node"
 import { podToPodAcrossNodes } from "./pod-to-pod-across-nodes"
 import { podCallsService } from "./pod-calls-service"
 import { dnsInCluster } from "./dns-in-cluster"
+import { loadbalancerService } from "./loadbalancer-service"
 import { ingressGateway } from "./ingress-gateway"
 import { networkPolicy } from "./network-policy"
 import { ciliumEbpf } from "./cilium-ebpf"
@@ -59,6 +60,7 @@ export const LESSONS: Lesson[] = [
   podToPodAcrossNodes,
   podCallsService,
   dnsInCluster,
+  loadbalancerService,
   ingressGateway,
   networkPolicy,
   ciliumEbpf,
