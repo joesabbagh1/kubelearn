@@ -228,7 +228,11 @@ kbd, .kbd { font-size: 11px; font-weight: 500; padding: 0 5px; border: 1px solid
 .res[data-state="creating"] polygon { fill-opacity: .25; stroke-dasharray: 3 3; }
 .res[data-state="terminating"] { opacity: .45; }
 .res[data-state="terminating"] polygon { stroke: var(--l-drop); stroke-dasharray: 3 3; }
+/* a new node whose VM is up but which isn't Ready yet: drawn as an outline, like a card being created */
+.actor[data-booting] .art polygon { fill-opacity: .25; stroke-dasharray: 3 3; }
+.actor[data-booting] .alabel .ip { fill: var(--accent-text); }
 @media (prefers-reduced-motion: no-preference) {
+  .actor[data-booting] .art { animation: blink 2.4s ease-in-out .5s infinite; }
   .res { animation: card-in .5s cubic-bezier(.2, .7, .2, 1) var(--born) backwards; }
   .res[data-state="creating"] { animation: card-in .5s cubic-bezier(.2, .7, .2, 1) var(--born) backwards, blink 2.4s ease-in-out calc(var(--born) + .5s) infinite; }
   .own { animation: own-in .4s ease-out var(--born) backwards; }

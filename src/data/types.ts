@@ -63,7 +63,7 @@ export interface ClusterEvent {
 /** What a Pod slot on a worker node shows. */
 export type PodSlot = "other" | "v1" | "v2" | "starting" | "terminating"
 
-/** The worker nodes. node-3 only exists in lessons where it joins the cluster. */
+/** The worker nodes. node-3 only exists in lessons where it joins the cluster; node-1 and node-2 join in lessons that list them in `joining`. */
 export type NodeId = "node1" | "node2" | "node3"
 
 export type PodLayout = Partial<Record<NodeId, PodSlot[]>>
@@ -157,6 +157,9 @@ export interface Lesson {
   extras?: ActorId[]
   /** actors that open a level in this lesson only, besides the nodes and Pods that always do */
   opens?: Record<ActorId, Level>
+  /** nodes that don't exist yet when the lesson starts, besides node-3 which never does:
+   *  each is drawn once a Pod layout lists it, and drawn booting while that list is empty */
+  joining?: NodeId[]
   /** Pods on each node before step 1 */
   pods?: PodLayout
   /** resource cards on screen before step 1 */

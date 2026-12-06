@@ -39,7 +39,7 @@ export const howGkeWorks: Lesson = {
     description: "What GKE does for you: a control plane in Google's project, nodes as Compute Engine VMs, VPC-native Pod IPs, load balancers, autoscaling and upgrades.",
   },
   actors: ["you", "gke", "gce", "cp", "node1", "node2", "node3", "lb", "visitor", "web-svc"],
-  pods: { node1: [], node2: [] },
+  joining: ["node1", "node2"],
   lanes: {
     gcloud: "you", kubectl: "you",
     [GKE]: "GKE API",
@@ -138,12 +138,14 @@ export const howGkeWorks: Lesson = {
           id: "gk6", at: 156000, src: GCE, dst: K1, layer: "net", size: " - ", title: "NODE-1'S VM", path: ["gce", "node1"],
           says: "Compute Engine starts the first VM, with a node IP and its own range of Pod IPs.",
           info: `${N1} · 10.0.1.11 · alias 10.244.1.0/24`,
+          pods: { node1: [] },
           decoded: [sec("VM", [["name", N1, true], ["nic0 primary IP", "10.0.1.11"], ["nic0 alias range", "10.244.1.0/24", true], ["means", "the VPC sends any packet for 10.244.1.0/24 to this VM"]])],
         }),
         ev({
           id: "gk7", at: 156100, src: GCE, dst: K2, layer: "net", size: " - ", title: "NODE-2'S VM", path: ["gce", "node2"],
           says: "And the second, with the next free range.",
           info: `${PREFIX}-m4qd · 10.0.1.12 · alias 10.244.2.0/24`,
+          pods: { node2: [] },
           decoded: [sec("VM", [["nic0 primary IP", "10.0.1.12"], ["nic0 alias range", "10.244.2.0/24", true]])],
         }),
       ],

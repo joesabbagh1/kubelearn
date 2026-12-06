@@ -1,5 +1,5 @@
-import type { ActorId, ClusterEvent, Lesson, PodLayout, Resource, Step } from "./data/types"
-import { routeLength } from "./scene/world"
+import type { ActorId, ClusterEvent, Lesson, NodeId, PodLayout, Resource, Step } from "./data/types"
+import { actorById, routeLength } from "./scene/world"
 
 export interface Timeline {
   events: (ClusterEvent & { step: number; index: number })[]
@@ -67,6 +67,9 @@ export const stepReadTime = (step: Step) => captionTime(step.title)
 export const STEP_GAP = 1000
 
 /** Pods on each node: the starting layout with every step's snapshots and every landed event's changes applied in order. */
+/** Whether a node joins the cluster during this lesson, so it is drawn only once a Pod layout lists it. */
+export const joinsIn = (lesson: Lesson, id: ActorId) => !!actorById(id)?.joins || !!lesson.joining?.includes(id as NodeId)
+
 export function podsAt(lesson: Lesson, step: number, revealed = Infinity): PodLayout {
   const layout: PodLayout = { ...lesson.pods }
   const { events, start, end } = timeline(lesson)

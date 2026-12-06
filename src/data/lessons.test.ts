@@ -49,6 +49,14 @@ describe.each(playable.map((l) => [l.id, l] as const))("%s", (_, lesson) => {
     for (const id of actors) expect(actorById(id)?.level, id).toBe("cluster")
   })
 
+  test("every node that joins is in the lesson, and absent until the lesson creates it", () => {
+    for (const id of lesson.joining ?? []) {
+      expect(actors, id).toContain(id)
+      expect(lesson.pods?.[id], `${id} is there before step 1`).toBeUndefined()
+      expect(podsAt(lesson, lesson.steps.length - 1)[id], `${id} is never created`).toBeDefined()
+    }
+  })
+
   test.each(lesson.steps.map((s, i) => [i + 1, s] as const))("step %i points at actors on its own level", (_, step) => {
     expect(step.events.length).toBeGreaterThan(0)
     expect(step.facts.length).toBeGreaterThan(0)
@@ -142,6 +150,26 @@ describe("the node-joins lesson", () => {
     expect(floorFor("cluster", two)).toEqual(FLOORS.cluster)
     const [, y] = actorById("node3")!.g
     expect(floorFor("cluster", three).y0).toBeLessThan(y - 8)
+  })
+})
+
+describe("the GKE lesson", () => {
+  const lesson = lessonById("how-gke-works")!
+  const { events, start } = timeline(lesson)
+  const landed = (id: string) => events.findIndex((e) => e.id === id) + 1
+
+  test("has no nodes until Compute Engine starts their VMs", () => {
+    const vms = lesson.steps.findIndex((s) => s.events.some((e) => e.pods?.node1))
+    expect(podsAt(lesson, -1)).toEqual({})
+    expect(podsAt(lesson, vms, start[vms])).toEqual({})
+    expect(podsAt(lesson, vms, landed("gk6"))).toEqual({ node1: [] })
+    expect(podsAt(lesson, vms, landed("gk7"))).toEqual({ node1: [], node2: [] })
+  })
+
+  test("the nodes boot empty until their system Pods make them Ready", () => {
+    const ready = lesson.steps.findIndex((s) => s.events.some((e) => e.id === "gk13"))
+    expect(podsAt(lesson, ready, landed("gk13") - 1)).toEqual({ node1: [], node2: [] })
+    expect(podsAt(lesson, ready, landed("gk13"))).toEqual({ node1: ["other", "other"], node2: ["other", "other"] })
   })
 })
 
