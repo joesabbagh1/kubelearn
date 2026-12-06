@@ -9,7 +9,7 @@ import { LAYERS } from "../data/layers"
 import type { ActorId, ClusterEvent, Lesson, Level, NodeId, PodSlot, Resource } from "../data/types"
 import type { Point } from "../iso/iso"
 import { useReducedMotion } from "../hooks"
-import { createdBy, packetTime, podsAt, resourcesAt, timeline } from "../playback"
+import { createdBy, joinsIn, packetTime, podsAt, resourcesAt, timeline } from "../playback"
 import { useExploreCamera } from "../scene/camera"
 import { carryTime, DEPTH, opensIn } from "../scene/transition"
 import { actorById, actorsAt, CABLES, expand, floorCorners, floorFor, floorMatrix, frame, groundRoute, GROUPS, JOINTS, LEVEL_NAME, levelPath, NODES, ownRoute, RESOURCE_LINKS, screenRoute, toScreen, workloadNodes, WORLD, type Actor, type Box, type Cable, type Floor as FloorShape, type Group } from "../scene/world"
@@ -205,8 +205,10 @@ function Marker({ flight, event }: { flight: Pick<Flight, "duration"> & { key: s
   )
 }
 
-function ActorNode({ actor, opens, focused, dimmed, slots, onHover }: {
+function ActorNode({ actor, opens, joins, focused, dimmed, slots, onHover }: {
   actor: Actor
+  /** a node that joins during the lesson: it grows into place, and boots until its first Pods land */
+  joins?: boolean
   /** the level this actor opens when clicked */
   opens?: Level
   focused: boolean
@@ -221,11 +223,14 @@ function ActorNode({ actor, opens, focused, dimmed, slots, onHover }: {
   const open = () => opens && drill(opens)
   const hint = " Click to look inside."
   const described = opens && !actor.about.endsWith(hint) ? { ...actor, about: actor.about + hint } : actor
+  // a new node with nothing on it yet: its VM is up, but no system Pods have made it Ready
+  const booting = joins && slots?.length === 0
 
   return (
     <g
       className="actor"
-      data-joins={actor.joins || undefined}
+      data-joins={joins || undefined}
+      data-booting={booting || undefined}
       data-on={focused || undefined}
       data-dim={dimmed || undefined}
       data-interactive={interactive || undefined}
@@ -239,10 +244,10 @@ function ActorNode({ actor, opens, focused, dimmed, slots, onHover }: {
       onFocus={() => onHover(described)}
       onBlur={() => onHover(null)}
     >
-      <g transform={`translate(${actor.pos[0]} ${actor.pos[1]})`} dangerouslySetInnerHTML={{ __html: art }} />
+      <g className="art" transform={`translate(${actor.pos[0]} ${actor.pos[1]})`} dangerouslySetInnerHTML={{ __html: art }} />
       <g className="alabel" transform={`translate(${actor.pos[0] + anchorX} ${actor.pos[1] + anchorY})`} textAnchor={anchor}>
         <text className="n">{actor.name}</text>
-        <text className="ip" y="16">{actor.sub}</text>
+        <text className="ip" y="16">{booting ? "booting · not Ready yet" : actor.sub}</text>
       </g>
     </g>
   )
@@ -342,8 +347,8 @@ function ClusterScene() {
   )
   const resIds = new Set(Object.keys(resources))
   // a node that joins during the lesson is drawn once the Pod layout lists it
-  const here = (id: ActorId) => !actorById(id)?.joins || !!pods[id as NodeId]
-  const visible = useMemo(() => scene.visible.filter((a) => !a.joins || !!pods[a.id as NodeId]), [scene.visible, pods])
+  const here = (id: ActorId) => !joinsIn(lesson, id) || !!pods[id as NodeId]
+  const visible = useMemo(() => scene.visible.filter((a) => !joinsIn(lesson, a.id) || !!pods[a.id as NodeId]), [scene.visible, pods, lesson])
   const frameIds = scene.frameIds.filter(here)
   const flightEvent = flight ? timeline(lesson).events.find((e) => e.id === flight.id) : undefined
   const ids = new Set(visible.map((a) => a.id))
@@ -351,7 +356,7 @@ function ClusterScene() {
   const cables = CABLES[scene.level].filter((c) => ids.has(c.a) && ids.has(c.b))
   // a marker may fly to a card or node that exists, or one this very event is about to create
   const shown = (id: ActorId) =>
-    ids.has(id) || resIds.has(id) || (!!flightEvent?.res?.[id] && !!actorById(id)?.kind) || (!!flightEvent?.pods?.[id as NodeId] && !!actorById(id)?.joins)
+    ids.has(id) || resIds.has(id) || (!!flightEvent?.res?.[id] && !!actorById(id)?.kind) || (!!flightEvent?.pods?.[id as NodeId] && joinsIn(lesson, id))
   const flying = flightEvent?.path?.every(shown) ? flightEvent : undefined
   const transitEvent = transit ? timeline(lesson).events.find((e) => e.id === transit.eventId) : undefined
   const carried =
@@ -450,6 +455,7 @@ function ClusterScene() {
                 key={actor.id}
                 actor={actor}
                 opens={opensIn(lesson, actor)}
+                joins={joinsIn(lesson, actor.id)}
                 focused={scene.focus.has(actor.id)}
                 dimmed={scene.dim && !scene.focus.has(actor.id)}
                 slots={NODES.includes(actor.id as NodeId) ? pods[actor.id as NodeId] : undefined}
