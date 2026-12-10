@@ -1,5 +1,7 @@
 # KubeLearn
 
+[![KubeLearn — Featured on Emerged](https://www.emerged.app/api/badge/kubelearn)](https://www.emerged.app/p/kubelearn?ref=badge)
+
 Every layer, from packet to pod. An interactive explainer that plays out what a Kubernetes cluster actually does, event by event: API calls, etcd writes, watch notifications, container runtime calls and real packets, each one decoded field by field.
 
 Live at https://kubelearn.joesabbagh.com
