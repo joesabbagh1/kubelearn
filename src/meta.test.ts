@@ -1,4 +1,5 @@
 import { expect, test } from "vitest"
+import { CASES } from "./data/cases"
 import { LESSONS } from "./data/lessons"
 import { clip, headHtml, metaFor, ORIGIN } from "./meta"
 import { matchPath, pathOf } from "./route"
@@ -26,7 +27,7 @@ test("a lesson's steps and summary are canonical to the lesson", () => {
 
 test("only real pages match, and each leads back to its own path", () => {
   for (const path of [...indexed, "/rolling-update/1", "/rolling-update/summary"]) expect(pathOf(matchPath(path))).toBe(path)
-  for (const path of ["/nope", "/404", "/lessons/1", "/rolling-update/0", "/rolling-update/99", "/rolling-update/x", "/rolling-update/1/2"]) {
+  for (const path of ["/nope", "/404", "/lessons/1", "/practice/nope", "/practice/wrong-target-port/1", "/rolling-update/0", "/rolling-update/99", "/rolling-update/x", "/rolling-update/1/2"]) {
     expect(matchPath(path).page, path).toBe("notFound")
   }
 })
@@ -48,8 +49,8 @@ test("clip cuts at a word", () => {
   expect(clip("one two, three", 10)).toBe("one two…")
 })
 
-test("the sitemap lists the homepage, the lessons page and every lesson", () => {
-  expect(sitemap().match(/<loc>/g)).toHaveLength(LESSONS.length + 2)
+test("the sitemap lists the homepage, the lessons and practice pages, and every lesson and case", () => {
+  expect(sitemap().match(/<loc>/g)).toHaveLength(LESSONS.length + CASES.length + 3)
 })
 
 test("each prerendered page holds its own heading, and a lesson holds its whole text", () => {

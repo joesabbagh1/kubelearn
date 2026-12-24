@@ -1,7 +1,8 @@
+import { CASES } from "./data/cases"
 import { CATEGORY_NAME } from "./data/layers"
 import { LESSONS } from "./data/lessons"
 import { sentence } from "./data/text"
-import { HOME_PATH, LIBRARY_PATH, lessonPath, pathOf, type Route } from "./route"
+import { casePath, HOME_PATH, LIBRARY_PATH, lessonPath, pathOf, PRACTICE_PATH, type Route } from "./route"
 
 export const SITE = "KubeLearn"
 export const ORIGIN = "https://kubelearn.joesabbagh.com"
@@ -74,6 +75,51 @@ export function metaFor(route: Route): Meta {
           "@context": "https://schema.org",
           "@type": "ItemList",
           itemListElement: LESSONS.map((l, i) => ({ "@type": "ListItem", position: i + 1, name: l.title, url: absolute(lessonPath(l.id)) })),
+        },
+      ],
+    }
+  }
+
+  if (route.page === "practice") {
+    return {
+      title: `Kubernetes troubleshooting practice · ${SITE}`,
+      description: `${CASES.length} broken Kubernetes setups to fix in your browser: read the kubectl output, find the faulty line in the YAML and see why it fails.`,
+      url,
+      canonical: url,
+      type: "website",
+      data: [
+        breadcrumbs([SITE, HOME_PATH], ["Practice", PRACTICE_PATH]),
+        {
+          "@context": "https://schema.org",
+          "@type": "ItemList",
+          itemListElement: CASES.map((c, i) => ({ "@type": "ListItem", position: i + 1, name: c.title, url: absolute(casePath(c.id)) })),
+        },
+      ],
+    }
+  }
+
+  if (route.page === "case") {
+    const { of } = route
+    return {
+      title: `${of.title} · ${SITE}`,
+      description: of.description,
+      url,
+      canonical: url,
+      type: "article",
+      data: [
+        breadcrumbs([SITE, HOME_PATH], ["Practice", PRACTICE_PATH], [of.title, casePath(of.id)]),
+        {
+          "@context": "https://schema.org",
+          "@type": "LearningResource",
+          name: of.title,
+          description: of.description,
+          url,
+          image: absolute("/og.png"),
+          learningResourceType: "Exercise",
+          about: ["Kubernetes", "Kubernetes troubleshooting"],
+          inLanguage: "en",
+          isAccessibleForFree: true,
+          isPartOf: { "@type": "WebSite", name: SITE, url: absolute(HOME_PATH) },
         },
       ],
     }

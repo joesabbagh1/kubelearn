@@ -1,4 +1,5 @@
 import { create } from "zustand"
+import { type Case, CASES, caseById } from "./data/cases"
 import { LESSONS, lessonById } from "./data/lessons"
 import type { Category, Lesson, Level } from "./data/types"
 import { revealedThrough, timeline } from "./playback"
@@ -31,6 +32,8 @@ interface AppState {
   libraryQuery: string
   libraryFilter: LibraryFilter
   lessonId: string
+  /** the practice case on screen, or the last one that was */
+  caseId: string
   /** -1 shows the lesson overview */
   step: number
   /** how many of the lesson's events are on screen */
@@ -64,6 +67,8 @@ interface AppState {
   showHome: () => void
   showLibrary: () => void
   showNotFound: () => void
+  showPractice: () => void
+  openCase: (id: string) => void
   setLibraryQuery: (query: string) => void
   setLibraryFilter: (filter: LibraryFilter) => void
   goToStep: (step: number) => void
@@ -106,26 +111,36 @@ const shown = (lesson: Lesson, step: number) => {
 
 export const currentLesson = (s: Pick<AppState, "lessonId">) => lessonById(s.lessonId) ?? LESSONS[0]
 
+export const currentCase = (s: Pick<AppState, "caseId">): Case => caseById(s.caseId) ?? CASES[0]
+
+/** Playback at rest, for the pages that have none. */
+const still = { mode: null, flight: null, intro: false, reading: false, advancing: false, transit: null }
+
 let flightKey = 0
 
 export const SPEEDS = [1, 2, 4]
 
 /** The state that shows a page as it first opens. */
 export function stateFor(route: Route): Partial<AppState> {
+  if (route.page === "case") return { page: "case", caseId: route.of.id }
   if (route.page !== "lesson") return { page: route.page }
   const { lesson, step, finished } = route
   return { page: "lesson", lessonId: lesson.id, ...shown(lesson, step), finished }
 }
 
 /** The page the app is on. */
-export const routeOf = (s: Pick<AppState, "page" | "lessonId" | "step" | "finished">): Route =>
-  s.page === "lesson" ? { page: "lesson", lesson: currentLesson(s), step: s.step, finished: s.finished } : { page: s.page }
+export const routeOf = (s: Pick<AppState, "page" | "lessonId" | "caseId" | "step" | "finished">): Route => {
+  if (s.page === "lesson") return { page: "lesson", lesson: currentLesson(s), step: s.step, finished: s.finished }
+  if (s.page === "case") return { page: "case", of: currentCase(s) }
+  return { page: s.page }
+}
 
 export const useApp = create<AppState>((set, get) => ({
   page: "home",
   libraryQuery: "",
   libraryFilter: "all",
   lessonId: LESSONS[0].id,
+  caseId: CASES[0].id,
   step: -1,
   revealed: 0,
   finished: false,
@@ -152,9 +167,11 @@ export const useApp = create<AppState>((set, get) => ({
     set({ page: "lesson", lessonId: id, ...shown(lesson, Math.min(step, lesson.steps.length - 1)) })
   },
 
-  showHome: () => set({ page: "home", mode: null, flight: null, intro: false, reading: false, advancing: false, transit: null }),
-  showLibrary: () => set({ page: "library", mode: null, flight: null, intro: false, reading: false, advancing: false, transit: null }),
-  showNotFound: () => set({ page: "notFound", mode: null, flight: null, intro: false, reading: false, advancing: false, transit: null }),
+  showHome: () => set({ page: "home", ...still }),
+  showLibrary: () => set({ page: "library", ...still }),
+  showNotFound: () => set({ page: "notFound", ...still }),
+  showPractice: () => set({ page: "practice", ...still }),
+  openCase: (caseId) => set({ page: "case", caseId, ...still }),
   setLibraryQuery: (libraryQuery) => set({ libraryQuery }),
   setLibraryFilter: (libraryFilter) => set({ libraryFilter }),
 

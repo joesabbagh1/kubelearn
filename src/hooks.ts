@@ -116,16 +116,21 @@ export function useKeyboard() {
 
 export { toggleFullscreen }
 
-/** Keeps the address bar and the page's title and description in step with the page: /, /lessons, /deploy-an-app/5, or /deploy-an-app/summary. */
+/** Keeps the address bar and the page's title and description in step with the page: /, /lessons, /practice, /deploy-an-app/5, or /deploy-an-app/summary. */
 export function useRoute() {
   useEffect(() => {
     const apply = () => {
       const route = readLocation()
       const state = useApp.getState()
+      if (route.page === "case") {
+        if (state.page !== "case" || state.caseId !== route.of.id) state.openCase(route.of.id)
+        return
+      }
       if (route.page !== "lesson") {
         if (state.page === route.page) return
         if (route.page === "home") state.showHome()
         else if (route.page === "library") state.showLibrary()
+        else if (route.page === "practice") state.showPractice()
         else state.showNotFound()
         return
       }
@@ -149,7 +154,7 @@ export function useRoute() {
     write(useApp.getState())
     window.addEventListener("popstate", apply)
     const unsubscribe = useApp.subscribe((s, prev) => {
-      if (s.page !== prev.page || s.lessonId !== prev.lessonId || s.step !== prev.step || s.finished !== prev.finished) write(s)
+      if (s.page !== prev.page || s.lessonId !== prev.lessonId || s.caseId !== prev.caseId || s.step !== prev.step || s.finished !== prev.finished) write(s)
     })
     return () => {
       window.removeEventListener("popstate", apply)

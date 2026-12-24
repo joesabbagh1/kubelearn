@@ -1,12 +1,13 @@
 import { Button } from "@ui-sdk/react/button"
 import { Listbox, ListboxItem } from "@ui-sdk/react/listbox"
 import { useEffect, useRef } from "react"
+import { CASES } from "../data/cases"
 import { CATEGORY_NAME } from "../data/layers"
 import { LESSONS } from "../data/lessons"
 import { sentence } from "../data/text"
 import type { Fact } from "../data/types"
 import { stats } from "../playback"
-import { lessonPath } from "../route"
+import { casePath, lessonPath } from "../route"
 import { useApp, useLesson } from "../store"
 import { Icon } from "./Icon"
 import { Link } from "./Link"
@@ -39,6 +40,7 @@ function Summary() {
   const openLesson = useApp((s) => s.openLesson)
   const s = stats(lesson)
   const next = LESSONS[(LESSONS.indexOf(lesson) + 1) % LESSONS.length]
+  const cases = CASES.filter((c) => c.watch.lesson === lesson.id)
 
   return (
     <>
@@ -65,6 +67,16 @@ function Summary() {
           </Button>
         )}
       </div>
+      {cases.length > 0 && (
+        <div className="try-it">
+          <h2>Now fix a broken one</h2>
+          <ul>
+            {cases.map((c) => (
+              <li key={c.id}><Link to={casePath(c.id)}>{c.title}<Icon name="right" size={13} /></Link></li>
+            ))}
+          </ul>
+        </div>
+      )}
     </>
   )
 }

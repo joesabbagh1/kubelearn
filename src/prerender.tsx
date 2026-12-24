@@ -1,12 +1,13 @@
 import { renderToString } from "react-dom/server"
 import App from "./App"
+import { CASES } from "./data/cases"
 import { LESSONS } from "./data/lessons"
 import { headHtml, metaFor, ORIGIN } from "./meta"
-import { HOME_PATH, LIBRARY_PATH, lessonPath, matchPath, type Route } from "./route"
+import { casePath, HOME_PATH, LIBRARY_PATH, lessonPath, matchPath, PRACTICE_PATH, type Route } from "./route"
 import { stateFor, useApp } from "./store"
 
 /** The pages in the sitemap: a lesson's steps and summary belong to the lesson. */
-export const indexed = [HOME_PATH, LIBRARY_PATH, ...LESSONS.map((l) => lessonPath(l.id))]
+export const indexed = [HOME_PATH, LIBRARY_PATH, ...LESSONS.map((l) => lessonPath(l.id)), PRACTICE_PATH, ...CASES.map((c) => casePath(c.id))]
 
 const paths = [...indexed, ...LESSONS.flatMap((l) => [...l.steps.map((_, i) => lessonPath(l.id, i + 1)), lessonPath(l.id, "summary")])]
 
