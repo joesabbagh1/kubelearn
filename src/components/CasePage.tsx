@@ -5,6 +5,7 @@ import { lessonById } from "../data/lessons"
 import { sentence } from "../data/text"
 import { useProgress } from "../progress"
 import { casePath, lessonPath, PRACTICE_PATH } from "../route"
+import { openInXray, xrayUrl } from "../xray"
 import { Icon } from "./Icon"
 import { Link } from "./Link"
 
@@ -101,6 +102,19 @@ function Diff({ of }: { of: Case }) {
   )
 }
 
+/** Shows the broken manifest as a diagram in YAML X-ray, on sites that say where that is. */
+function XrayLink({ of, solved }: { of: Case; solved: boolean }) {
+  if (!xrayUrl()) return null
+  return (
+    <div className="case-xray">
+      <Button className="btn" onClick={() => openInXray(of.title, `${of.manifest.map((l) => l.text).join("\n")}\n`)}>
+        Open in YAML X-ray<span className="sr-only"> (new tab)</span>
+      </Button>
+      <p>{solved ? "Draws the broken manifest as a diagram." : "Draws this manifest as a diagram. It may name the mistake."}</p>
+    </div>
+  )
+}
+
 function Solved({ of, shown, headingRef }: { of: Case; shown: boolean; headingRef: React.RefObject<HTMLHeadingElement | null> }) {
   const lesson = lessonById(of.watch.lesson)!
   const step = lesson.steps[of.watch.step - 1]
@@ -167,6 +181,7 @@ export function CasePage({ of }: { of: Case }) {
               {state === "open" ? "One mistake, and as many tries as you like." : "Green lines are the fix."}
             </p>
             {state === "open" ? <Manifest lines={of.manifest} wrong={wrong} onPick={pick} /> : <Diff of={of} />}
+            <XrayLink of={of} solved={state !== "open"} />
           </section>
           <div className="case-side">
             {state === "open" ? (
