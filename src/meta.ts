@@ -1,8 +1,9 @@
 import { CASES } from "./data/cases"
 import { CATEGORY_NAME } from "./data/layers"
 import { LESSONS } from "./data/lessons"
+import { PATHS } from "./data/paths"
 import { sentence } from "./data/text"
-import { casePath, HOME_PATH, LIBRARY_PATH, lessonPath, pathOf, PRACTICE_PATH, type Route } from "./route"
+import { casePath, HOME_PATH, LIBRARY_PATH, lessonPath, pathOf, PATHS_PATH, PRACTICE_PATH, type Route } from "./route"
 
 export const SITE = "KubeLearn"
 export const ORIGIN = "https://kubelearn.joesabbagh.com"
@@ -77,6 +78,17 @@ export function metaFor(route: Route): Meta {
           itemListElement: LESSONS.map((l, i) => ({ "@type": "ListItem", position: i + 1, name: l.title, url: absolute(lessonPath(l.id)) })),
         },
       ],
+    }
+  }
+
+  if (route.page === "paths") {
+    return {
+      title: `Kubernetes learning paths · ${SITE}`,
+      description: `${PATHS.length} free Kubernetes learning paths of interactive lessons: first steps, networking, debugging, the control plane, releases and security.`,
+      url,
+      canonical: url,
+      type: "website",
+      data: [breadcrumbs([SITE, HOME_PATH], ["Paths", PATHS_PATH])],
     }
   }
 

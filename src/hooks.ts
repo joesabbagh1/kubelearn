@@ -4,6 +4,7 @@ import type { ActorId } from "./data/types"
 import { eventReadTime, STEP_GAP, stepReadTime, timeline, travelTime } from "./playback"
 import { carryTime, DIVE_MS, EMERGE_MS, entryPath, SURFACE_MS, surfaceAfter, transitionAfter } from "./scene/transition"
 import { applyMeta, metaFor } from "./meta"
+import { useProgress } from "./progress"
 import { hasLegacyHash, pathOf, readLocation } from "./route"
 import { currentLesson, routeOf, useApp } from "./store"
 
@@ -116,7 +117,7 @@ export function useKeyboard() {
 
 export { toggleFullscreen }
 
-/** Keeps the address bar and the page's title and description in step with the page: /, /lessons, /practice, /deploy-an-app/5, or /deploy-an-app/summary. */
+/** Keeps the address bar and the page's title and description in step with the page: /, /lessons, /paths, /practice, /deploy-an-app/5, or /deploy-an-app/summary. */
 export function useRoute() {
   useEffect(() => {
     const apply = () => {
@@ -130,6 +131,7 @@ export function useRoute() {
         if (state.page === route.page) return
         if (route.page === "home") state.showHome()
         else if (route.page === "library") state.showLibrary()
+        else if (route.page === "paths") state.showPaths()
         else if (route.page === "practice") state.showPractice()
         else state.showNotFound()
         return
@@ -154,6 +156,10 @@ export function useRoute() {
     write(useApp.getState())
     window.addEventListener("popstate", apply)
     const unsubscribe = useApp.subscribe((s, prev) => {
+      // opening a link to a summary isn't finishing the lesson; getting there from its last step is
+      if (s.page === "lesson" && s.finished && !prev.finished && prev.lessonId === s.lessonId && prev.step === s.step) {
+        useProgress.getState().finish("lessons", s.lessonId)
+      }
       if (s.page !== prev.page || s.lessonId !== prev.lessonId || s.caseId !== prev.caseId || s.step !== prev.step || s.finished !== prev.finished) write(s)
     })
     return () => {

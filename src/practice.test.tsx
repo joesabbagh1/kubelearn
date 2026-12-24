@@ -15,7 +15,7 @@ const open = (path: string) => {
 
 beforeEach(() => {
   window.localStorage.clear()
-  useProgress.setState({ lessons: [], cases: [] })
+  useProgress.setState({ lessons: [], cases: [], path: null })
   useApp.setState({ page: "home" })
 })
 

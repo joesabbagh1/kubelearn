@@ -2,8 +2,9 @@ import { useEffect, useRef } from "react"
 import { CASES } from "../data/cases"
 import { CATEGORIES, CATEGORY_NAME } from "../data/layers"
 import { LESSONS } from "../data/lessons"
+import { PATHS } from "../data/paths"
 import type { Category } from "../data/types"
-import { casePath, LIBRARY_PATH, lessonPath, PRACTICE_PATH, REPO_URL } from "../route"
+import { casePath, LIBRARY_PATH, lessonPath, PATHS_PATH, PRACTICE_PATH, REPO_URL } from "../route"
 import { useApp } from "../store"
 import { HeroScene } from "./HeroScene"
 import { Icon } from "./Icon"
@@ -84,6 +85,9 @@ export function Home() {
         <section className="home-section" aria-labelledby="questions-title">
           <h2 id="questions-title" className="home-h2">Questions the lessons answer</h2>
           <Questions />
+          <p className="browse-paths">
+            Not sure where to begin? <Link to={PATHS_PATH}>Follow one of {PATHS.length} learning paths</Link>
+          </p>
           <ul className="browse">
             {CATEGORIES.map((category) => (
               <li key={category}>

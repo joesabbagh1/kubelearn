@@ -4,10 +4,12 @@ import { useEffect, useRef } from "react"
 import { CASES } from "../data/cases"
 import { CATEGORY_NAME } from "../data/layers"
 import { LESSONS } from "../data/lessons"
+import { pathById } from "../data/paths"
 import { sentence } from "../data/text"
 import type { Fact } from "../data/types"
 import { stats } from "../playback"
-import { casePath, lessonPath } from "../route"
+import { useProgress } from "../progress"
+import { casePath, lessonPath, PATHS_PATH } from "../route"
 import { useApp, useLesson } from "../store"
 import { Icon } from "./Icon"
 import { Link } from "./Link"
@@ -32,6 +34,14 @@ function Prose({ text }: { text: string }) {
   return <p className="body">{parts.map((p, i) => (i % 2 ? <code key={i}>{p}</code> : p))}</p>
 }
 
+/** Where this lesson is on the path the reader follows; undefined when it isn't on it. */
+function usePathPlace() {
+  const lesson = useLesson()
+  const path = pathById(useProgress((s) => s.path))
+  const at = path?.lessons.indexOf(lesson.id) ?? -1
+  return path && at >= 0 ? { path, at, next: path.lessons[at + 1] } : undefined
+}
+
 const seconds = (ms: number) => (ms >= 1000 ? `${(ms / 1000).toFixed(1)} s` : `${Math.round(ms)} ms`)
 
 function Summary() {
@@ -39,7 +49,9 @@ function Summary() {
   const togglePlay = useApp((s) => s.togglePlay)
   const openLesson = useApp((s) => s.openLesson)
   const s = stats(lesson)
-  const next = LESSONS[(LESSONS.indexOf(lesson) + 1) % LESSONS.length]
+  const place = usePathPlace()
+  // on a path the next lesson is the path's, and after its last one there is none
+  const next = place ? LESSONS.find((l) => l.id === place.next) : LESSONS[(LESSONS.indexOf(lesson) + 1) % LESSONS.length]
   const cases = CASES.filter((c) => c.watch.lesson === lesson.id)
 
   return (
@@ -47,6 +59,7 @@ function Summary() {
       <div className="kicker ok">Lesson complete</div>
       <h1 className="display">{lesson.summary ? sentence(lesson.summary.title) : lesson.title}</h1>
       <p className="sub">{lesson.title}</p>
+      {place && !next && <p className="path-end">That was the last lesson of {place.path.title}.</p>}
       {lesson.summary && <Prose text={lesson.summary.body} />}
       <dl className="stats">
         <div><dt>events</dt><dd>{s.events}</dd></div>
@@ -54,13 +67,15 @@ function Summary() {
         <div><dt>packets</dt><dd>{s.packets}</dd></div>
         <div><dt>elapsed</dt><dd>{seconds(s.duration)}</dd></div>
       </dl>
-      <Facts facts={lesson.summary?.facts ?? []} />
+      {/* the lessons name their own next one, which a path may not follow */}
+      <Facts facts={(lesson.summary?.facts ?? []).filter(([k]) => !(place && k === "NEXT"))} />
       <div className="actions">
         <Button className="btn" onClick={togglePlay}>
           <Icon name="replay" size={13} />
           Replay
         </Button>
-        {next !== lesson && (
+        {!next && <Link className="btn primary" to={PATHS_PATH}>All paths</Link>}
+        {next && next !== lesson && (
           <Button className="btn primary" onClick={() => openLesson(next.id)}>
             Next lesson
             <Icon name="right" size={13} />
@@ -147,6 +162,7 @@ export function Details() {
   const finished = useApp((s) => s.finished)
   const goToStep = useApp((s) => s.goToStep)
   const togglePlay = useApp((s) => s.togglePlay)
+  const place = usePathPlace()
   const current = step >= 0 && !finished ? lesson.steps[step] : undefined
   const storyRef = useRef<HTMLElement>(null)
 
@@ -182,6 +198,12 @@ export function Details() {
             <div className="kicker">{CATEGORY_NAME[lesson.category]}</div>
             <h1 className="display">{lesson.title}</h1>
             <p className="sub">{lesson.subtitle}</p>
+            {place && (
+              <p className="path-place">
+                <Icon name="path" size={14} />
+                <span><Link to={PATHS_PATH}>{place.path.title}</Link>, lesson {place.at + 1} of {place.path.lessons.length}</span>
+              </p>
+            )}
             <Prose text={lesson.overview.body} />
             <Facts facts={lesson.overview.facts} />
             <Button className="btn primary start" onClick={togglePlay}>

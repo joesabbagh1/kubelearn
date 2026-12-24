@@ -1,7 +1,7 @@
 import { Button } from "@ui-sdk/react/button"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@ui-sdk/react/tooltip"
 import { logo } from "../iso/iso"
-import { HOME_PATH, LIBRARY_PATH, PRACTICE_PATH, REPO_URL } from "../route"
+import { HOME_PATH, LIBRARY_PATH, PATHS_PATH, PRACTICE_PATH, REPO_URL } from "../route"
 import { SITE } from "../meta"
 import { currentCase, type Page, useApp, useLesson } from "../store"
 import { Icon, type IconName } from "./Icon"
@@ -14,6 +14,7 @@ const LOGO = logo(2)
 /** The site's sections, and the pages inside each. */
 const SECTIONS: { name: string; path: string; icon: IconName; page: Page; inside?: Page }[] = [
   { name: "Lessons", path: LIBRARY_PATH, icon: "grid", page: "library", inside: "lesson" },
+  { name: "Paths", path: PATHS_PATH, icon: "path", page: "paths" },
   { name: "Practice", path: PRACTICE_PATH, icon: "wrench", page: "practice", inside: "case" },
 ]
 

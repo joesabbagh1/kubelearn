@@ -616,6 +616,28 @@ kbd, .kbd { font-size: 11px; font-weight: 500; padding: 0 5px; border: 1px solid
 .library-empty .btn { color: var(--text); }
 .library-empty .btn.primary { color: var(--on-accent); }
 
+/* ── learning paths ─────────────────────────────────────── */
+.path { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 5fr); gap: 20px 48px; padding: 32px 0; border-top: 1px solid var(--line); }
+.path-goal { margin-top: 6px; color: var(--dim); }
+.path-done { margin: 12px 0 14px; font-size: 13px; color: var(--dim); font-variant-numeric: tabular-nums; }
+.path .btn { text-decoration: none; }
+.path-lessons { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 4px 16px; align-content: start; }
+.path-lesson { position: relative; display: grid; grid-template-columns: 20px minmax(0, 1fr); gap: 0 10px; padding: 10px 12px; border-radius: 8px; transition: background-color .15s; }
+.path-lesson:hover { background: var(--panel); }
+.path-lesson:hover .lesson-link { color: var(--accent-text); }
+.path-lesson[data-next] { background: var(--accent-soft); }
+.path-lesson:has(.lesson-link:focus-visible) { outline: 2px solid var(--accent-text); outline-offset: -2px; }
+.path-n { font-family: var(--mono); font-size: 12px; line-height: 20px; color: var(--dim); font-variant-numeric: tabular-nums; }
+.path-lesson[data-done] .path-n, .lesson-meta[data-done] .ico { color: var(--ok); }
+.path-n .ico, .lesson-meta .ico { display: inline; vertical-align: -2px; }
+.lesson-meta .ico { margin-right: 6px; }
+.path-place { display: flex; gap: 8px; align-items: baseline; margin: -4px 0 14px; font-size: 13px; color: var(--dim); }
+.path-place .ico { position: relative; top: 2px; }
+.path-place a, .browse-paths a { color: var(--accent-text); text-decoration: underline; text-underline-offset: 2px; }
+.path-end { margin: -8px 0 12px; color: var(--ok); }
+.actions a.btn { text-decoration: none; }
+.browse-paths { margin-top: 24px; color: var(--dim); }
+
 /* ── practice ───────────────────────────────────────────── */
 .library-done { margin-top: 12px; font-size: 14px; color: var(--ok); font-variant-numeric: tabular-nums; }
 .case-list { border-top: 1px solid var(--line); }
@@ -709,7 +731,7 @@ kbd, .kbd { font-size: 11px; font-weight: 500; padding: 0 5px; border: 1px solid
   .answer { min-height: 0; padding-bottom: 16px; border-bottom: 1px solid var(--line); }
 }
 @media (max-width: 900px) {
-  .practice-intro { grid-template-columns: minmax(0, 1fr); }
+  .practice-intro, .path { grid-template-columns: minmax(0, 1fr); }
   .case-cols { display: flex; flex-direction: column; align-items: stretch; }
   /* the manifest is taller than the screen here, so what was said about a line stays in sight; the page itself scrolls */
   .library:has(> .case) { overflow: visible; }
@@ -719,6 +741,8 @@ kbd, .kbd { font-size: 11px; font-weight: 500; padding: 0 5px; border: 1px solid
   .case-item { grid-template-columns: 24px minmax(0, 1fr); }
   .case-item .case-symptom { grid-column: 2; margin-top: 4px; }
   .answer-in { padding: 16px; }
+  .crumbs { gap: 0; }
+  .crumb:not(:only-of-type) .ico { display: none; }
   .wordmark, .brand + .topbar-sep { display: none; }
   .library-inner { padding: 24px 16px 40px; }
   .library-title { font-size: 28px; line-height: 36px; }

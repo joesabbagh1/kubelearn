@@ -67,6 +67,7 @@ interface AppState {
   showHome: () => void
   showLibrary: () => void
   showNotFound: () => void
+  showPaths: () => void
   showPractice: () => void
   openCase: (id: string) => void
   setLibraryQuery: (query: string) => void
@@ -170,6 +171,7 @@ export const useApp = create<AppState>((set, get) => ({
   showHome: () => set({ page: "home", ...still }),
   showLibrary: () => set({ page: "library", ...still }),
   showNotFound: () => set({ page: "notFound", ...still }),
+  showPaths: () => set({ page: "paths", ...still }),
   showPractice: () => set({ page: "practice", ...still }),
   openCase: (caseId) => set({ page: "case", caseId, ...still }),
   setLibraryQuery: (libraryQuery) => set({ libraryQuery }),
