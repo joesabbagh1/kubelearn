@@ -18,7 +18,7 @@ test("every lesson is written", () => {
     "dns-in-cluster", "loadbalancer-service", "ingress-gateway", "network-policy", "cilium-ebpf", "service-mesh-istio",
     "starting-a-container", "image-pull", "probes-restarts", "init-sidecars",
     "oom-killed", "logs-exec-port-forward", "mounting-volume", "gpu-device-plugin", "list-and-watch",
-    "the-scheduler", "pending-pod", "stuck-namespace", "reconcile-loops", "node-goes-dark", "node-joins", "draining-a-node", "upgrading-the-cluster", "etcd-backup-restore", "how-gke-works",
+    "the-scheduler", "pending-pod", "priority-preemption", "stuck-namespace", "reconcile-loops", "operator-crd", "node-goes-dark", "node-joins", "draining-a-node", "upgrading-the-cluster", "etcd-backup-restore", "how-gke-works",
     "graceful-shutdown", "prometheus-scrape", "autoscaling", "keda-scale-to-zero", "model-server-startup", "configmaps-secrets",
     "statefulset-storage", "jobs-cronjobs", "rbac-tokens", "pod-cloud-credentials", "vault-agent-injector", "cert-manager-tls", "kyverno-policies", "signed-images", "tenant-quotas", "falco-alerts",
   ])
@@ -247,6 +247,35 @@ describe("the stuck-namespace lesson", () => {
   test("the namespace's own finalizer is removed only after the last finalizer inside it", () => {
     expect(at("sn18").at).toBeLessThan(at("sn20").at)
     expect(at("sn20").info).toContain("/finalize")
+  })
+})
+
+describe("the operator lesson", () => {
+  const lesson = lessonById("operator-crd")!
+  const { events } = timeline(lesson)
+
+  test("nothing runs for the custom resource until the operator is there", () => {
+    const operator = events.findIndex((e) => e.src === "postgres-operator")
+    const made = events.findIndex((e) => e.res && "op-sts" in e.res)
+    expect(events.findIndex((e) => e.res && "op-db" in e.res)).toBeLessThan(operator)
+    expect(operator).toBeLessThan(made)
+  })
+
+  test("deleting the custom resource takes what it owns with it", () => {
+    const left = resourcesAt(lesson, lesson.steps.length - 1)
+    expect(Object.keys(left)).toEqual(["op-crd"])
+    expect(podsAt(lesson, lesson.steps.length - 1)).toEqual({ node1: ["other", "other"], node2: ["other"] })
+  })
+})
+
+describe("the preemption lesson", () => {
+  const lesson = lessonById("priority-preemption")!
+  const { events } = timeline(lesson)
+  const at = (title: string) => events.findIndex((e) => e.title === title)
+
+  test("the reason is written before the delete, and the Pod binds only once the victim is gone", () => {
+    expect(at("WRITE DOWN WHY")).toBeLessThan(at("DELETE THE VICTIM"))
+    expect(at("THE VICTIM IS GONE")).toBeLessThan(at("BINDING → NODE-2"))
   })
 })
 

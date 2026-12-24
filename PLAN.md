@@ -13,11 +13,13 @@ Every layer, from packet to pod. An interactive explainer for developers who use
 | 5 | Playback: markers along links, events land one by one, summary. Reading pauses sized to the text, then it moves on by itself; Pause after Event / Step / None (None by default: plays straight through); a › button in the caption skips a pause; speed-up (1×/2×/4×); zoom transitions into and out of nodes and Pods | Done |
 | 6 | Decoder: fields, changed values, packet frame diagrams (incl. VXLAN) | Done |
 | 7 | Sequence view | Done |
-| 8 | Lessons | All 50 written; technical accuracy pass done 2026-11-23, before "Why is my Pod Pending?", "Service mesh with Istio", "Kyverno policies", "Runtime alerts with Falco", "A Pod asks for a GPU", "A node joins the cluster", "Draining a node", "Upgrading the cluster", "Backing up and restoring etcd", "Scale to zero with KEDA", "Starting a model server", "A Pod gets AWS credentials", "Quotas and defaults for a tenant", "Deploy from Git with Argo CD", "A Pod gets a secret from Vault", "A certificate from Let's Encrypt", "Why is my namespace stuck?", "Logs, exec and port-forward", "Installing a Helm chart", "Metrics with Prometheus", "Only signed images", "A canary release", "Init containers and sidecars", "A LoadBalancer Service" and "How GKE works" were added |
+| 8 | Lessons | All 52 written; technical accuracy pass done 2026-11-23, before "Why is my Pod Pending?", "Service mesh with Istio", "Kyverno policies", "Runtime alerts with Falco", "A Pod asks for a GPU", "A node joins the cluster", "Draining a node", "Upgrading the cluster", "Backing up and restoring etcd", "Scale to zero with KEDA", "Starting a model server", "A Pod gets AWS credentials", "Quotas and defaults for a tenant", "Deploy from Git with Argo CD", "A Pod gets a secret from Vault", "A certificate from Let's Encrypt", "Why is my namespace stuck?", "Logs, exec and port-forward", "Installing a Helm chart", "Metrics with Prometheus", "Only signed images", "A canary release", "Init containers and sidecars", "A LoadBalancer Service", "How GKE works", "How an operator works" and "Priority and preemption" were added |
 | 9 | Stack | Done |
 | 10 | Polish: deep links, bundle split, a11y, tests | Done, except deploying |
 | 11 | Minimal layout: diagram first, one story column, events in a drawer, quieter type | Done |
 | 12 | Homepage at `/` (the logo links to it) and a Lessons page at `/lessons` | Done |
+| 13 | Practice at `/practice`: 12 broken setups | Done |
+| 14 | Learning paths at `/paths`, and progress kept in the browser | Done |
 
 ## Next
 
@@ -50,17 +52,25 @@ Vite, React 19, TypeScript, UI SDK (`@ui-sdk/react` 0.1.0-beta.13, pinned), Zust
 
 ## Area 12 · Homepage and Lessons page (done)
 
-- `/` is the homepage; the logo links to it. Hero: headline, one-paragraph pitch, "Start the first lesson" (Deploy an app) and "Browse all 49 lessons". Beside it, the cluster view's own isometric art with colored packets looping along the links (API, STATE, CONTROL, NODE, NETWORK), and the layer legend under it. No motion with reduced-motion on.
-- `/` is the homepage; the logo links to it. Hero: headline, one-paragraph pitch, "Start the first lesson" (Deploy an app) and "Browse all 45 lessons". Beside it, the cluster view's own isometric art with colored packets looping along the links (API, STATE, CONTROL, NODE, NETWORK), and the layer legend under it. No motion with reduced-motion on.
-- `/` is the homepage; the logo links to it. Hero: headline, one-paragraph pitch, "Start the first lesson" (Deploy an app) and "Browse all 44 lessons". Beside it, the cluster view's own isometric art with colored packets looping along the links (API, STATE, CONTROL, NODE, NETWORK), and the layer legend under it. No motion with reduced-motion on.
-- `/` is the homepage; the logo links to it. Hero: headline, one-paragraph pitch, "Start the first lesson" (Deploy an app) and "Browse all 43 lessons". Beside it, the cluster view's own isometric art with colored packets looping along the links (API, STATE, CONTROL, NODE, NETWORK), and the layer legend under it. No motion with reduced-motion on.
+- `/` is the homepage; the logo links to it. Hero: headline, one-paragraph pitch, "Start the first lesson" (Deploy an app) and "Browse all 52 lessons". Beside it, the cluster view's own isometric art with colored packets looping along the links (API, STATE, CONTROL, NODE, NETWORK), and the layer legend under it. No motion with reduced-motion on.
 - Below: "How a lesson works" (watch, read, decode), questions the lessons answer, and the demo cluster's addresses. Each question (`Questions.tsx`) has a short answer and the decoded lesson event that shows it, with a link to its step; under them, each category links to the Lessons page filtered to it. The homepage doesn't list lessons: that is the Lessons page's job.
 - `/lessons`: see Area 11. Each category is led by its piece of the cluster (`LayerArt.tsx`) with its lessons as a two-column list beside it; the art is hidden during a search.
 
+## Area 13 · Practice (done)
+
+- `/practice` lists the cases, `/practice/<id>` is one. Each has a symptom, kubectl commands that print their output when pressed, and a manifest with one mistake. The reader clicks the faulty line. A wrong line gets an answer of its own where there is something to learn from it.
+- Once it's found, the manifest shows the fix as a diff, and a link leads to the lesson step that shows the mechanism. A lesson's summary links back to its cases.
+- The idea comes from "Find the mistakes" in YAML X-ray. "Show the answer" doesn't count as solved.
+
+## Area 14 · Learning paths and progress (done)
+
+- `/paths` has six ordered lists of lessons (`src/data/paths.ts`). Starting a lesson from a path makes "Next lesson" follow that path.
+- A lesson counts as finished when its summary is reached from its last step, not by opening a link to it. Finished lessons, solved cases and the current path are in local storage under `kubelearn-progress` (`src/progress.ts`). Nothing is sent anywhere.
+
 ## Routing
 
-Clean paths, not `#` addresses: `/`, `/lessons`, `/deploy-an-app`, `/deploy-an-app/5`, `/deploy-an-app/summary`. `src/route.ts` reads and pushes them, and `Link` in `src/components/Link.tsx` moves without a reload. The build writes every page as its own HTML file (`scripts/prerender.mjs`), and any other address gets `404.html` with a 404 status (`not_found_handling: "404-page"` in `wrangler.jsonc`). Old `/#/deploy-an-app/5` links still open and are rewritten to the path.
+Clean paths, not `#` addresses: `/`, `/lessons`, `/paths`, `/practice`, `/practice/wrong-target-port`, `/deploy-an-app`, `/deploy-an-app/5`, `/deploy-an-app/summary`. `src/route.ts` reads and pushes them, and `Link` in `src/components/Link.tsx` moves without a reload. The build writes every page as its own HTML file (`scripts/prerender.mjs`), and any other address gets `404.html` with a 404 status (`not_found_handling: "404-page"` in `wrangler.jsonc`). Old `/#/deploy-an-app/5` links still open and are rewritten to the path.
 
 ## Search engines
 
-Every page is prerendered with its own title, description, canonical address, share tags and structured data (`src/meta.ts`); `sitemap.xml` lists the homepage, the Lessons page and the lessons. A lesson's steps and summary are canonical to the lesson, whose overview holds the whole lesson as text. The site was renamed from K8s Simplified to KubeLearn on 2026-11-24.
+Every page is prerendered with its own title, description, canonical address, share tags and structured data (`src/meta.ts`); `sitemap.xml` lists the homepage, the Lessons, Paths and Practice pages, the lessons and the cases. A lesson's steps and summary are canonical to the lesson, whose overview holds the whole lesson as text. The site was renamed from K8s Simplified to KubeLearn on 2026-11-24.

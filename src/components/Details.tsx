@@ -42,7 +42,7 @@ function usePathPlace() {
   return path && at >= 0 ? { path, at, next: path.lessons[at + 1] } : undefined
 }
 
-const seconds = (ms: number) => (ms >= 1000 ? `${(ms / 1000).toFixed(1)} s` : `${Math.round(ms)} ms`)
+const seconds = (ms: number) => (ms >= 120_000 ? `${Math.round(ms / 60_000)} min` : ms >= 1000 ? `${(ms / 1000).toFixed(1)} s` : `${Math.round(ms)} ms`)
 
 function Summary() {
   const lesson = useLesson()

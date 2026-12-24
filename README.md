@@ -22,6 +22,9 @@ npm run build      # static site in dist/, one HTML file per page
 |---|---|
 | `src/data/lessons/*.ts` | One file per lesson: steps, the events in each step, timing spans, summary. Adding a lesson means writing one of these. |
 | `src/data/types.ts` | The lesson format. |
+| `src/data/cases.ts` | The Practice cases: symptom, kubectl output, a manifest with one mistake, the fix and the lesson step that explains it. |
+| `src/data/paths.ts` | The learning paths: which lessons, in which order. |
+| `src/progress.ts` | Finished lessons and solved cases, kept in local storage. |
 | `src/scene/world.ts` | Every actor in the diagram, at each zoom level (cluster, inside a node, inside a Pod, and two Pods in a service mesh with or without sidecars), with positions, links and descriptions. |
 | `src/scene/camera.ts` | The stage camera: the auto-framing the lesson drives, plus hand-steering — scroll to zoom at the cursor, drag or pinch to pan, +/− keys and buttons, Reset view. |
 | `src/iso/iso.ts` | Isometric drawing helpers that produce the SVG icons. |
@@ -41,6 +44,10 @@ Each step has a `view` (which zoom level), a `focus` (the actors the camera fram
 Links like `/request-finds-pod/5` open a lesson on a given step; `/rolling-update/summary` opens its summary; `/lessons` is the lesson list and `/` the homepage. `npm run build` writes each of these as its own HTML file, so the host needs no fallback: serve `/rolling-update` from `rolling-update.html`, and `404.html` for anything else (`wrangler.jsonc` already does).
 
 `seo` is the lesson's search result: a title people would search for, and a description. `npm test` checks their lengths.
+
+## Writing a practice case
+
+Add it to `CASES` in `src/data/cases.ts`. In the manifest, end the faulty line with `#!`, and any other line that belongs to the same mistake with `#~`; the marks aren't shown. `fix` holds the lines that replace the faulty one, and `near` answers wrong guesses, by the text of the line. Copy messages from a real cluster or from the source of the component that prints them. `npm test` checks the marks, the answers and the lesson link.
 
 ## Search engines
 

@@ -62,4 +62,4 @@ test("each prerendered page holds its own heading, and a lesson holds its whole 
     expect(built.has(`${lesson.id}/${lesson.steps.length}.html`)).toBe(true)
   }
   expect(built.get("404.html")!.body).toContain("Page not found")
-})
+}, 20_000) // Renders every page of the site, so it takes seconds.

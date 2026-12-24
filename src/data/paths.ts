@@ -31,7 +31,7 @@ export const PATHS: Path[] = [
     id: "control-plane",
     title: "Inside the control plane",
     goal: "How a set of small loops keeps a cluster the way you described it.",
-    lessons: ["list-and-watch", "reconcile-loops", "the-scheduler", "node-joins", "draining-a-node", "upgrading-the-cluster", "etcd-backup-restore"],
+    lessons: ["list-and-watch", "reconcile-loops", "operator-crd", "the-scheduler", "priority-preemption", "node-joins", "draining-a-node", "upgrading-the-cluster", "etcd-backup-restore"],
   },
   {
     id: "production",
