@@ -105,6 +105,8 @@ export type ResourceKind =
   | "rollout"
   | "analysistemplate"
   | "analysisrun"
+  | "crd"
+  | "priorityclass"
 
 export interface Resource {
   kind: ResourceKind

@@ -11,6 +11,7 @@ import { LESSONS } from "../data/lessons"
 import { sentence } from "../data/text"
 import type { Lesson } from "../data/types"
 import { type LibraryFilter, useApp } from "../store"
+import { useProgress } from "../progress"
 import { lessonPath } from "../route"
 import { Icon } from "./Icon"
 import { LayerArt } from "./LayerArt"
@@ -40,6 +41,7 @@ function search(query: string): Match[] {
 
 export function Library() {
   const query = useApp((s) => s.libraryQuery)
+  const finished = useProgress((s) => s.lessons)
   const filter = useApp((s) => s.libraryFilter)
   const { setLibraryQuery, setLibraryFilter } = useApp.getState()
   const searchRef = useRef<HTMLInputElement>(null)
@@ -125,7 +127,10 @@ export function Library() {
                       <div className="lesson-row">
                         <Link className="lesson-link" to={lessonPath(lesson.id)}>{lesson.title}</Link>
                         <p className="lesson-sub">{lesson.subtitle}</p>
-                        <span className="lesson-meta">{lesson.steps.length} steps</span>
+                        <span className="lesson-meta" data-done={finished.includes(lesson.id) || undefined}>
+                          {finished.includes(lesson.id) && <><Icon name="check" size={13} /><span className="sr-only">Finished, </span></>}
+                          {lesson.steps.length} steps
+                        </span>
                       </div>
                       {steps.length > 0 && (
                         <ul className="lesson-steps" aria-label={`Matching steps in ${lesson.title}`}>

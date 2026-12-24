@@ -809,7 +809,7 @@ const BADGE: Record<ResourceKind, string> = {
   deployment: "DEP", replicaset: "RS", service: "SVC", hpa: "HPA", statefulset: "STS",
   job: "JOB", cronjob: "CJ", configmap: "CM", secret: "SEC", ingress: "ING",
   pvc: "PVC", pv: "PV", daemonset: "DS", policy: "POL", policyreport: "REP", networkpolicy: "NP", csr: "CSR", pdb: "PDB", scaledobject: "SO", resourcequota: "RQ", limitrange: "LR", pod: "POD",
-  application: "APP", rollout: "RO", analysistemplate: "AT", analysisrun: "AR", servicemonitor: "SM", prometheusrule: "RUL", namespace: "NS", database: "DB", issuer: "ISS", certificate: "CRT", certificaterequest: "CR", order: "ORD", challenge: "CHL",
+  application: "APP", rollout: "RO", analysistemplate: "AT", analysisrun: "AR", servicemonitor: "SM", prometheusrule: "RUL", namespace: "NS", database: "DB", issuer: "ISS", certificate: "CRT", certificaterequest: "CR", order: "ORD", challenge: "CHL", crd: "CRD", priorityclass: "PC",
 }
 
 const resource = (id: string, kind: ResourceKind, name: string, sub: string, about: string, g: Point, label?: Actor["label"]): Actor =>
@@ -879,6 +879,16 @@ const RESOURCES: Actor[] = [
   resource("web-rule", "prometheusrule", "PrometheusRule web", "1 alert", "A Prometheus Operator custom resource holding alert rules: PromQL expressions that, when they stay true long enough, become alerts.", [-4, -68], [0, -52, "middle"]),
   resource("prom-config", "secret", "Secret prometheus-k8s", "prometheus.yaml.gz", "The plain Prometheus configuration the operator generated, gzipped. The Prometheus Pod mounts it; nobody edits it by hand.", [60, -100], [0, -52, "middle"]),
   resource("helm-release", "secret", "sh.helm.release.v1.web.v1", "helm.sh/release.v1", "A Helm release record: a Secret in the release's namespace holding the chart, the values and the rendered manifest of one revision, gzipped. helm list, upgrade and rollback read these; nothing else in the cluster does.", [-4, -100], [0, -52, "middle"]),
+  // an operator's custom resource: its definition and itself in front, and what the operator makes from it
+  resource("op-crd", "crd", "CRD postgreses", "db.example.com", "A CustomResourceDefinition: it adds the kind Postgres to the API, with a schema for its fields. It holds no code.", [-4, -68], [0, -52, "middle"]),
+  resource("op-db", "database", "Postgres orders", "replicas 2", "A custom resource: what you want, in a few lines. The operator watches it, makes the rest, and writes its status.", [28, -68], [0, -52, "middle"]),
+  resource("op-sts", "statefulset", "StatefulSet orders", "replicas 2", "Made by the operator. It runs orders-0 and orders-1 with a volume each, and knows nothing about primaries and replicas.", [60, -68], [50, 4, "start"]),
+  resource("op-secret", "secret", "Secret orders-app", "username · password", "Made by the operator, with a generated password for the app.", [28, -100], [0, -52, "middle"]),
+  resource("op-svc", "service", "Service orders-rw", "role=primary", "Made by the operator. It selects the one Pod with the label role=primary, so writes always go to the primary.", [60, -100], [0, -52, "middle"]),
+  // preemption: the class, the Pod that needs room, and the Pod that replaces the victim
+  resource("pe-class", "priorityclass", "PriorityClass shop-critical", "100000", "A name for a number. Admission copies the number into each Pod that names the class, and the scheduler compares those numbers.", [-4, -68], [0, -52, "middle"]),
+  resource("pe-pod", "pod", "Pod checkout", "Pending", "The Pod that needs room. Its priority is higher than that of the batch Pods.", [28, -68]),
+  resource("pe-heir", "pod", "Pod report-…-z6n8d", "Pending", "The replacement for the preempted batch Pod. It has the same low priority, so it has to wait for free room.", [60, -100], [0, -52, "middle"]),
   resource("search-pod", "pod", "Pod search", "Pending", "A Pod with no node: it exists only as a record in the API until the scheduler places it.", [28, -68]),
 ]
 
@@ -1383,6 +1393,7 @@ export const RESOURCE_LINKS: [ActorId, ActorId][] = [
   ["backup-cj", "backup-job"], ["backup-cj", "nightly-job"],
   ["uploads-pvc", "uploads-pv"],
   ["cm-cert", "cm-cr"], ["cm-cr", "cm-order"], ["cm-order", "cm-challenge"], ["cm-cert", "cm-secret"],
+  ["op-db", "op-sts"], ["op-db", "op-secret"], ["op-db", "op-svc"],
   ["kyv-vpol", "kyv-report"], ["kyv-gpol", "kyv-netpol"],
 ]
 

@@ -1,13 +1,20 @@
+import { caseById, type Case } from "./data/cases"
 import { lessonById } from "./data/lessons"
 import type { Lesson } from "./data/types"
 
 export const LIBRARY_ROUTE = "lessons"
+
+export const PATHS_ROUTE = "paths"
+export const PRACTICE_ROUTE = "practice"
 
 export const HOME_PATH = "/"
 
 /** The source on GitHub, where lessons are fixed and added. */
 export const REPO_URL = "https://github.com/joesabbagh1/kubelearn"
 export const LIBRARY_PATH = `/${LIBRARY_ROUTE}`
+export const PATHS_PATH = `/${PATHS_ROUTE}`
+export const PRACTICE_PATH = `/${PRACTICE_ROUTE}`
+export const casePath = (id: string) => `${PRACTICE_PATH}/${id}`
 export const lessonPath = (id: string, part?: number | "summary") => `/${id}${part === undefined ? "" : `/${part}`}`
 
 // Links shared before the switch to paths look like /#/deploy-an-app/5; they still open the same page.
@@ -19,6 +26,9 @@ export const hasLegacyHash = () => legacy() !== null
 export type Route =
   | { page: "home" }
   | { page: "library" }
+  | { page: "paths" }
+  | { page: "practice" }
+  | { page: "case"; of: Case }
   | { page: "notFound" }
   | { page: "lesson"; lesson: Lesson; step: number; finished: boolean }
 
@@ -31,6 +41,12 @@ export function matchPath(path: string): Route {
   if (!id) return { page: "home" }
   if (rest.length) return { page: "notFound" }
   if (id === LIBRARY_ROUTE) return part ? { page: "notFound" } : { page: "library" }
+  if (id === PATHS_ROUTE) return part ? { page: "notFound" } : { page: "paths" }
+  if (id === PRACTICE_ROUTE) {
+    if (!part) return { page: "practice" }
+    const of = caseById(part)
+    return of ? { page: "case", of } : { page: "notFound" }
+  }
   const lesson = lessonById(id)
   if (!lesson) return { page: "notFound" }
   if (!part) return { page: "lesson", lesson, step: -1, finished: false }
@@ -43,6 +59,9 @@ export function matchPath(path: string): Route {
 export function pathOf(route: Route): string | null {
   if (route.page === "home") return HOME_PATH
   if (route.page === "library") return LIBRARY_PATH
+  if (route.page === "paths") return PATHS_PATH
+  if (route.page === "practice") return PRACTICE_PATH
+  if (route.page === "case") return casePath(route.of.id)
   if (route.page === "notFound") return null
   return lessonPath(route.lesson.id, route.finished ? "summary" : route.step >= 0 ? route.step + 1 : undefined)
 }
