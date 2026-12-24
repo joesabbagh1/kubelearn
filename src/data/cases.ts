@@ -54,6 +54,7 @@ export const CASES: Case[] = [
         command: "kubectl get pods --show-labels",
         output: print(`
 NAME                  READY   STATUS    RESTARTS   AGE   LABELS
+busybox               1/1     Running   0          12m   run=busybox
 web-6f7c9d8b4-kq9tw   1/1     Running   0          12m   app=web,pod-template-hash=6f7c9d8b4
 web-6f7c9d8b4-p8m4z   1/1     Running   0          12m   app=web,pod-template-hash=6f7c9d8b4
 web-6f7c9d8b4-x2kqp   1/1     Running   0          12m   app=web,pod-template-hash=6f7c9d8b4`),
@@ -175,7 +176,7 @@ spec:
     report: "A small API has been Pending since it was deployed. Both nodes are nearly idle.",
     evidence: [
       { command: "kubectl get pods", output: "NAME                   READY   STATUS    RESTARTS   AGE\napi-5b9d7f6c4d-r4v8n   0/1     Pending   0          9m" },
-      { command: "kubectl describe pod api-5b9d7f6c4d-r4v8n | grep -A3 Events", output: "Events:\n  Type     Reason            Age   From               Message\n  ----     ------            ----  ----               -------\n  Warning  FailedScheduling  9m    default-scheduler  0/2 nodes are available: 2 Insufficient cpu. ..." },
+      { command: "kubectl describe pod api-5b9d7f6c4d-r4v8n | grep -A3 Events", output: "Events:\n  Type     Reason            Age   From               Message\n  ----     ------            ----  ----               -------\n  Warning  FailedScheduling  9m    default-scheduler  0/2 nodes are available: 2 Insufficient cpu. preemption: 0/2 nodes are available: 2 Preemption is not helpful for scheduling." },
       { command: "kubectl get nodes -o custom-columns=NAME:.metadata.name,CPU:.status.allocatable.cpu", output: "NAME     CPU\nnode-1   4\nnode-2   4" },
     ],
     ask: "Click the line that is wrong.",
@@ -217,20 +218,16 @@ spec:
   },
   {
     id: "memory-in-millibytes",
-    title: "Killed before it started",
-    symptom: "CrashLoopBackOff",
-    report: "The container never gets as far as its first log line. The memory limit looks generous.",
+    title: "Stuck before it started",
+    symptom: "ContainerCreating",
+    report: "The Pod got a node at once, but its container is never created. An error says there is no space left, and the node's disk is half empty.",
     evidence: [
-      { command: "kubectl logs worker-7c5f9b6d8-m2x7q", output: "" },
+      { command: "kubectl get pods", output: "NAME                     READY   STATUS              RESTARTS   AGE\nworker-7c5f9b6d8-m2x7q   0/1     ContainerCreating   0          4m" },
       {
-        command: "kubectl describe pod worker-7c5f9b6d8-m2x7q | grep -A5 'Last State'",
-        output: print(`
-    Last State:     Terminated
-      Reason:       StartError
-      Message:      failed to create containerd task: ... container init was OOM-killed (memory limit too low?)
-      Exit Code:    128`),
+        command: "kubectl get events --field-selector involvedObject.name=worker-7c5f9b6d8-m2x7q,type=Warning -o custom-columns=REASON:.reason,MESSAGE:.message | tail -1",
+        output: 'FailedMount   (combined from similar events): MountVolume.SetUp failed for volume "kube-api-access-69h5j" : write /var/lib/kubelet/pods/.../kube-api-access-69h5j/.../token: no space left on device',
       },
-      { command: "kubectl apply -f worker.yaml", output: 'Warning: spec.template.spec.containers[0].resources.limits[memory]: fractional byte value "512m" is invalid, must be an integer\ndeployment.apps/worker configured' },
+      { command: "kubectl apply -f worker.yaml", output: 'Warning: spec.template.spec.containers[0].resources.limits[memory]: fractional byte value "512m" is invalid, must be an integer\ndeployment.apps/worker created' },
     ],
     ask: "Click the line that is wrong.",
     manifest: yaml(`
@@ -260,14 +257,14 @@ spec:
 `),
     near: {
       "cpu: 250m": "For CPU, m is right: 250 thousandths of a core. Does it mean the same thing for memory?",
-      'command: ["node", "worker.js"]': "A bad command fails too, but with a different message. Here the kernel killed the container while it was being set up.",
-      "image: shop/worker:1.3.0": "The image was pulled and the runtime tried to start it, so the image isn't the problem.",
+      'command: ["node", "worker.js"]': "A bad command fails later, when the container starts. This Pod is still waiting for a volume, and no container exists yet.",
+      "image: shop/worker:1.3.0": "The kubelet sets up the volumes first and pulls the image after that. It hasn't got as far as the image.",
     },
     hint: "Read the warning that kubectl apply printed. What is a fraction of a byte doing there?",
     fix: ["              memory: 512Mi"],
-    why: "m always means a thousandth, for memory too. 512m is about half a byte, rounded up to one. The kernel kills the container's first process while the runtime is still setting it up, before your code runs. Memory wants Mi or Gi.",
+    why: "m always means a thousandth, for memory too, so 512m is about half a byte. The volume that holds the Pod's ServiceAccount token lives in memory, and the kubelet makes it no bigger than the Pod's memory limit. The token doesn't fit, so no container is ever created. A Pod without that volume fails right after, when the runtime tries to start it. Memory wants Mi or Gi.",
     watch: { lesson: "oom-killed", step: 1 },
-    description: "StartError and 'memory limit too low?' on a container with a 512 limit. Find out what the m suffix means for Kubernetes memory.",
+    description: "A Pod stuck in ContainerCreating with 'no space left on device' on a node with free disk. Find out what the m suffix means for Kubernetes memory.",
   },
   {
     id: "impatient-liveness-probe",
@@ -275,12 +272,11 @@ spec:
     symptom: "CrashLoopBackOff",
     report: "The app needs about 40 seconds to load its catalog. On a laptop it always starts. In the cluster it never does.",
     evidence: [
-      { command: "kubectl get pods", output: "NAME                       READY   STATUS    RESTARTS      AGE\ncatalog-84d6c7b9f5-j6wtz   0/1     Running   5 (24s ago)   4m" },
-      { command: "kubectl logs catalog-84d6c7b9f5-j6wtz --previous", output: "loading catalog ... 12%\nloading catalog ... 27%\nloading catalog ... 41%\nSIGTERM received, stopping" },
+      { command: "kubectl get pods", output: "NAME                       READY   STATUS             RESTARTS      AGE\ncatalog-84d6c7b9f5-j6wtz   0/1     CrashLoopBackOff   6 (42s ago)   4m17s" },
+      { command: "kubectl logs catalog-84d6c7b9f5-j6wtz --previous", output: "loading catalog ... 10%\nloading catalog ... 20%\nloading catalog ... 30%\nSIGTERM received, stopping" },
       {
-        command: "kubectl get events --field-selector involvedObject.name=catalog-84d6c7b9f5-j6wtz -o custom-columns=TYPE:.type,REASON:.reason,MESSAGE:.message",
+        command: "kubectl get events --field-selector involvedObject.name=catalog-84d6c7b9f5-j6wtz -o custom-columns=TYPE:.type,REASON:.reason,MESSAGE:.message | grep -i liveness",
         output: print(`
-TYPE      REASON      MESSAGE
 Warning   Unhealthy   Liveness probe failed: Get "http://10.244.1.14:8080/healthz": dial tcp 10.244.1.14:8080: connect: connection refused
 Normal    Killing     Container catalog failed liveness probe, will be restarted`),
       },
@@ -319,7 +315,7 @@ spec:
       "httpGet: { path: /ready, port: 8080 }": "A failing readiness probe only keeps traffic away. It never restarts anything.",
       "- containerPort: 8080": "The port is right. Nothing listens on it yet, because the app is still loading.",
     },
-    hint: "The app was stopped with SIGTERM at 41%. Who sends that, and how long did they wait?",
+    hint: "The app was stopped with SIGTERM at 30%. Who sends that, and how long did they wait?",
     fix: [
       "          startupProbe:",
       "            httpGet: { path: /healthz, port: 8080 }",
@@ -338,7 +334,7 @@ spec:
     report: "Kubernetes says the ConfigMap isn't there. You can see it with your own eyes.",
     evidence: [
       { command: "kubectl get pods -n production", output: "NAME                   READY   STATUS                       RESTARTS   AGE\nweb-79b5c8d4f6-hq5ds   0/1     CreateContainerConfigError   0          3m" },
-      { command: "kubectl describe pod -n production web-79b5c8d4f6-hq5ds | tail -1", output: '  Warning  Failed  12s (x15 over 3m)  kubelet  Error: configmap "web-settings" not found' },
+      { command: "kubectl describe pod -n production web-79b5c8d4f6-hq5ds | tail -1", output: '  Warning  Failed  12s (x15 over 3m)  kubelet  spec.containers{web}: Error: configmap "web-settings" not found' },
       { command: "kubectl get configmaps -A | grep web-settings", output: "staging       web-settings   2      6d" },
     ],
     ask: "Click the line that is wrong.",
@@ -391,7 +387,7 @@ spec:
     symptom: "EAI_AGAIN",
     report: "Since the api Pods got an egress policy that allows only Postgres, they can't reach Postgres.",
     evidence: [
-      { command: "kubectl logs deploy/api", output: "Error: getaddrinfo EAI_AGAIN postgres.default.svc.cluster.local\n    at GetAddrInfoReqWrap.onlookup [as oncomplete]" },
+      { command: "kubectl logs deploy/api", output: "Found 2 pods, using pod/api-79b8fcfd49-2cx86\nError: getaddrinfo EAI_AGAIN postgres.default.svc.cluster.local\n    at GetAddrInfoReqWrap.onlookup [as oncomplete] (node:dns:111:26)" },
       { command: "kubectl get pods -l app=postgres", output: "NAME         READY   STATUS    RESTARTS   AGE\npostgres-0   1/1     Running   0          40d" },
       { command: "kubectl exec deploy/api -- nc -zv 10.244.2.31 5432", output: "10.244.2.31 (10.244.2.31:5432) open" },
     ],
@@ -497,7 +493,7 @@ subjects:
     evidence: [
       { command: "kubectl get hpa", output: "NAME   REFERENCE        TARGETS              MINPODS   MAXPODS   REPLICAS   AGE\nweb    Deployment/web   cpu: <unknown>/60%   2         10        2          25m" },
       { command: "kubectl top pods", output: "NAME                  CPU(cores)   MEMORY(bytes)\nweb-6f7c9d8b4-kq9tw   912m         88Mi\nweb-6f7c9d8b4-p8m4z   897m         91Mi" },
-      { command: "kubectl describe hpa web | grep FailedGetResourceMetric", output: "  Warning  FailedGetResourceMetric  12s (x98 over 25m)  horizontal-pod-autoscaler  failed to get cpu utilization: missing request for cpu in container web of Pod web-6f7c9d8b4-kq9tw" },
+      { command: "kubectl describe hpa web | grep ScalingActive", output: "  ScalingActive  False   FailedGetResourceMetric  the HPA was unable to compute the replica count: failed to get cpu utilization: missing request for cpu in container web of Pod web-6f7c9d8b4-kq9tw" },
     ],
     ask: "Something is missing. Click the block it belongs in.",
     manifest: yaml(`
@@ -551,9 +547,9 @@ spec:
     },
     hint: "Utilization is usage divided by something. kubectl top shows the usage.",
     fix: ["            requests:", "              cpu: 250m"],
-    why: "CPU utilization is usage divided by the container's request. With no request there is nothing to divide by, so the HPA reports <unknown> and leaves the replica count alone. Every container in the Pod needs a CPU request, sidecars too.",
+    why: "CPU utilization is usage divided by the container's request. With no request there is nothing to divide by, so the HPA reports <unknown> and leaves the replica count alone. Every container in the Pod needs a CPU request, sidecars too, unless the Pod sets one for all of them.",
     watch: { lesson: "autoscaling", step: 2 },
-    description: "A Kubernetes HPA stuck at <unknown>/60% under full load, though metrics-server works. Read the event and find what the Deployment lacks.",
+    description: "A Kubernetes HPA stuck at <unknown>/60% under full load, though metrics-server works. Read its status and find what the Deployment lacks.",
   },
   {
     id: "missing-pull-secret",
@@ -561,13 +557,15 @@ spec:
     symptom: "ImagePullBackOff",
     report: "The image is in the private registry, and the login is in the cluster. The node still can't pull it.",
     evidence: [
-      { command: "kubectl get pods", output: "NAME                     READY   STATUS             RESTARTS   AGE\nbilling-6c8d5b7f9-w9k2c   0/1     ImagePullBackOff   0          2m" },
+      { command: "kubectl get pods", output: "NAME                      READY   STATUS             RESTARTS   AGE\nbilling-6c8d5b7f9-w9k2c   0/1     ImagePullBackOff   0          2m" },
       {
-        command: "kubectl get events --field-selector involvedObject.name=billing-6c8d5b7f9-w9k2c -o custom-columns=TYPE:.type,REASON:.reason,MESSAGE:.message",
+        command: "kubectl get events --field-selector involvedObject.name=billing-6c8d5b7f9-w9k2c,type=Warning -o custom-columns=TYPE:.type,REASON:.reason,MESSAGE:.message",
         output: print(`
-TYPE      REASON                           MESSAGE
-Warning   FailedToRetrieveImagePullSecret  Unable to retrieve some image pull secrets (registry-creds); attempting to pull the image may not succeed.
-Warning   Failed                           Failed to pull image "registry.example.com/shop/billing:4.1.0": ... 401 Unauthorized`),
+TYPE      REASON                            MESSAGE
+Warning   Failed                            Failed to pull image "registry.example.com/shop/billing:4.1.0": ... pull access denied, repository does not exist or may require authorization: authorization failed: no basic auth credentials
+Warning   Failed                            Error: ErrImagePull
+Warning   FailedToRetrieveImagePullSecret   Unable to retrieve some image pull secrets (registry-creds); attempting to pull the image may not succeed.
+Warning   Failed                            Error: ImagePullBackOff`),
       },
       { command: "kubectl get secrets", output: "NAME            TYPE                             DATA   AGE\nregistry-cred   kubernetes.io/dockerconfigjson   1      30d" },
     ],
@@ -595,14 +593,14 @@ spec:
           imagePullPolicy: IfNotPresent
 `),
     near: {
-      "image: registry.example.com/shop/billing:4.1.0": "A wrong name or tag usually says not found. This says 401: the registry doesn't know who is asking.",
+      "image: registry.example.com/shop/billing:4.1.0": "The error allows for a wrong name, but it ends with no basic auth credentials: the node had no login to send.",
       "imagePullPolicy: IfNotPresent": "The policy decides when to pull. Here the pull was tried, and the registry refused it.",
     },
-    hint: "Read the name in the event and the name in the list of Secrets, letter by letter.",
+    hint: "One of the events names a Secret. Compare that name with the list of Secrets, letter by letter.",
     fix: ["        - name: registry-cred"],
-    why: "A missing pull Secret doesn't stop the Pod. The kubelet warns once and tries without it, so the error you notice is the registry's 401. The real cause is in the event above it.",
+    why: "A missing pull Secret doesn't stop the kubelet. It tries the pull without a login, and the registry refuses. The error you notice first is that refusal, and it even suggests that the image may not exist. The real cause is in an event of its own, FailedToRetrieveImagePullSecret.",
     watch: { lesson: "image-pull", step: 1 },
-    description: "ImagePullBackOff with 401 Unauthorized, though the registry Secret exists. Read the Pod's events in order and find the line that is wrong.",
+    description: "ImagePullBackOff with 'pull access denied', though the registry Secret exists. Read all of the Pod's events and find the line that is wrong.",
   },
   {
     id: "budget-with-no-slack",
@@ -610,7 +608,7 @@ spec:
     symptom: "Eviction refused",
     report: "Node maintenance has been stuck for an hour. The drain repeats the same line every five seconds.",
     evidence: [
-      { command: "kubectl drain node-2 --ignore-daemonsets", output: 'evicting pod default/web-6f7c9d8b4-p8m4z\nerror when evicting pods/"web-6f7c9d8b4-p8m4z" -n "default" (will retry after 5s): Cannot evict pod as it would violate the pod\'s disruption budget.' },
+      { command: "kubectl drain node-2 --ignore-daemonsets", output: 'node/node-2 cordoned\nWarning: ignoring DaemonSet-managed Pods: kube-system/kube-proxy-vw2jf\nevicting pod default/web-6f7c9d8b4-p8m4z\nerror when evicting pods/"web-6f7c9d8b4-p8m4z" -n "default" (will retry after 5s): Cannot evict pod as it would violate the pod\'s disruption budget.' },
       { command: "kubectl get pdb", output: "NAME   MIN AVAILABLE   MAX UNAVAILABLE   ALLOWED DISRUPTIONS   AGE\nweb    3               N/A               0                     90d" },
       { command: "kubectl get deploy web", output: "NAME   READY   UP-TO-DATE   AVAILABLE   AGE\nweb    3/3     3            3           90d" },
     ],
@@ -660,9 +658,10 @@ spec:
     symptom: "Slow shutdown, cut requests",
     report: "The app knows how to finish its requests and exit on SIGTERM. In the cluster each Pod takes 30 seconds to go, and requests get cut.",
     evidence: [
-      { command: "kubectl logs web-5d8f6c9b7-t4c8e", output: "migrations: nothing to do\nlistening on 0.0.0.0:8080, will drain on SIGTERM" },
-      { command: "kubectl exec web-5d8f6c9b7-t4c8e -- ps", output: "PID   USER     TIME  COMMAND\n    1 node      0:00 /bin/sh -c node migrate.js && node server.js\n   18 node      0:04 node server.js\n   31 node      0:00 ps" },
-      { command: "kubectl delete pod web-5d8f6c9b7-t4c8e && kubectl logs -p ...", output: "pod \"web-5d8f6c9b7-t4c8e\" deleted   # took 30 s\n(no line about SIGTERM; the container ended with exit code 137)" },
+      { command: "kubectl exec web-5d8f6c9b7-t4c8k -- ps -eo pid,user,args", output: "    PID USER     COMMAND\n      1 node     /bin/sh -c node migrate.js && node server.js\n     18 node     node server.js\n     25 node     ps -eo pid,user,args" },
+      { command: "time kubectl delete pod web-5d8f6c9b7-t4c8k", output: 'pod "web-5d8f6c9b7-t4c8k" deleted from default namespace\n\nreal    0m30.754s\nuser    0m0.049s\nsys     0m0.018s' },
+      { command: "kubectl logs -f web-5d8f6c9b7-t4c8k   # left running during the delete", output: "migrations: nothing to do\nlistening on 0.0.0.0:8080, will drain on SIGTERM" },
+      { command: "kubectl get pod web-5d8f6c9b7-t4c8k -w -o custom-columns='EXIT CODE:.status.containerStatuses[0].state.terminated.exitCode'   # left running too", output: "EXIT CODE\n<none>\n<none>\n137" },
     ],
     ask: "Click the line that is wrong.",
     manifest: yaml(`
@@ -683,7 +682,7 @@ spec:
       terminationGracePeriodSeconds: 30
       containers:
         - name: web
-          image: shop/web:1.8.2-alpine
+          image: shop/web:1.8.2-bookworm
           command: ["/bin/sh", "-c"] #~
           args: ["node migrate.js && node server.js"] #!
           ports:
@@ -691,11 +690,11 @@ spec:
 `),
     near: {
       "terminationGracePeriodSeconds: 30": "This is why it takes 30 seconds and not longer. More time wouldn't help an app that never hears it should stop.",
-      "image: shop/web:1.8.2-alpine": "The image is fine, though its small shell plays a part. What does the Pod run as process 1?",
+      "image: shop/web:1.8.2-bookworm": "The image is fine, though the shell in it plays a part. What does the Pod run as process 1?",
     },
     hint: "SIGTERM goes to process 1 in the container. Which program is that?",
     fix: ['          args: ["node migrate.js && exec node server.js"]'],
-    why: "SIGTERM goes to process 1, here the shell. As process 1 it ignores a signal it has no handler for, and it doesn't pass it on, so the app never hears it. After the grace period everything gets SIGKILL. exec replaces the shell with node, which becomes process 1 and gets the signal. The migration would be better off in an init container.",
+    why: "SIGTERM goes to process 1, here the shell. As process 1 it ignores a signal it has no handler for, and it doesn't pass it on, so the app never hears it. After the grace period everything gets SIGKILL. exec replaces the shell with node, which becomes process 1 and gets the signal. Some shells do that by themselves for the last command, such as bash and the one in Alpine, but Debian's sh doesn't. So write the exec. The migration would be better off in an init container.",
     watch: { lesson: "graceful-shutdown", step: 4 },
     description: "Kubernetes Pods take 30 seconds to stop and exit with 137, though the app handles SIGTERM. Look at process 1 and find the line to change.",
   },
