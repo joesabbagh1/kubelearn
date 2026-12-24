@@ -1,6 +1,6 @@
 import { act, render, screen, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
-import { beforeEach, expect, test, vi } from "vitest"
+import { afterEach, beforeEach, expect, test, vi } from "vitest"
 import App from "./App"
 import { CASES } from "./data/cases"
 import { useProgress } from "./progress"
@@ -17,6 +17,10 @@ beforeEach(() => {
   window.localStorage.clear()
   useProgress.setState({ lessons: [], cases: [], path: null })
   useApp.setState({ page: "home" })
+})
+
+afterEach(() => {
+  vi.unstubAllEnvs()
 })
 
 test("the practice page lists every case and marks the solved ones", () => {
@@ -90,4 +94,35 @@ test("a lesson's summary offers the cases it explains", () => {
 test("a case that doesn't exist is not found", () => {
   open("/practice/nope")
   expect(screen.getByRole("main", { name: "Page not found" })).toBeTruthy()
+})
+
+test("a case opens in YAML X-ray, which gets the broken manifest once it asks for it", async () => {
+  vi.stubEnv("VITE_XRAY_URL", "https://xray.example/app/")
+  const tab = { postMessage: vi.fn() } as unknown as Window
+  const opened = vi.spyOn(window, "open").mockReturnValue(tab)
+  const user = userEvent.setup()
+  open("/practice/service-finds-no-pods")
+  await user.click(screen.getByRole("button", { name: /^Open in YAML X-ray/ }))
+  // no YAML in the address
+  expect(opened).toHaveBeenCalledWith("https://xray.example/app/#from-kubelearn", "_blank")
+
+  const say = (origin: string, source: Window | null) =>
+    window.dispatchEvent(new MessageEvent("message", { data: { type: "yaml-xray-ready" }, origin, source }))
+  say("https://elsewhere.example", tab)
+  say("https://xray.example", window)
+  expect(tab.postMessage).not.toHaveBeenCalled()
+  say("https://xray.example", tab)
+  say("https://xray.example", tab)
+  expect(tab.postMessage).toHaveBeenCalledOnce()
+  expect(tab.postMessage).toHaveBeenCalledWith(
+    { type: "yaml-xray-open", name: "The Service nobody answers", yaml: expect.stringMatching(/^apiVersion: v1\n[^]*app: web-app\n[^]*containerPort: 8080\n$/) },
+    "https://xray.example",
+  )
+  opened.mockRestore()
+})
+
+test("without an address for YAML X-ray there is no button for it", () => {
+  vi.stubEnv("VITE_XRAY_URL", "")
+  open("/practice/service-finds-no-pods")
+  expect(screen.queryByRole("button", { name: /YAML X-ray/ })).toBeNull()
 })
