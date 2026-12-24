@@ -25,6 +25,7 @@ npm run build      # static site in dist/, one HTML file per page
 | `src/data/cases.ts` | The Practice cases: symptom, kubectl output, a manifest with one mistake, the fix and the lesson step that explains it. |
 | `src/data/paths.ts` | The learning paths: which lessons, in which order. |
 | `src/progress.ts` | Finished lessons and solved cases, kept in local storage. |
+| `src/xray.ts` | Opens a case's manifest in [YAML X-ray](https://github.com/joesabbagh1/yaml-xray). `VITE_XRAY_URL` in `.env.production` says where that is; without it the button isn't there. |
 | `src/scene/world.ts` | Every actor in the diagram, at each zoom level (cluster, inside a node, inside a Pod, and two Pods in a service mesh with or without sidecars), with positions, links and descriptions. |
 | `src/scene/camera.ts` | The stage camera: the auto-framing the lesson drives, plus hand-steering — scroll to zoom at the cursor, drag or pinch to pan, +/− keys and buttons, Reset view. |
 | `src/iso/iso.ts` | Isometric drawing helpers that produce the SVG icons. |
